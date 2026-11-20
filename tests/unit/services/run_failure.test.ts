@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { classify_failure, read_failure, to_failure_review } from '../../../src/services/run_failure.js';
+import { classify_failure, read_failure, refused_resume, to_failure_review } from '../../../src/services/run_failure.js';
 
 const failed = (error: string | null, run_state = 'failed') => classify_failure({ run_state, error, review: null });
 
@@ -32,6 +32,18 @@ describe('classify_failure', () => {
             reviewers: [{ name: 'krupali', action: 'REJECT', responded_at: '2026-10-08T13:50:00Z', comment: null }] };
         expect(classify_failure({ run_state: 'failed', error: 'Review r timed out after 30m', review }))
             .toMatchObject({ reason: 'review_timed_out', summary: "Review timed out after 30m — krupali's reject didn't decide it" });
+    });
+});
+
+describe('refused_resume', () => {
+    it("reads Core's refused-resume line and says what to do", () => {
+        const live = refused_resume("Resume from 'review' refused by the daemon: Run is in state 'running' — can only resume a stopped run\nrun lease expired");
+        expect(live?.line).toBe("Resume from 'review' refused by the daemon: Run is in state 'running' — can only resume a stopped run");
+        expect(live?.hint).toContain('still has this run live');
+        expect(refused_resume("Resume from 'build' refused by the daemon: Phase 'a' has no stored output")?.hint)
+            .toBe("Resuming from 'build' was refused by the daemon: Phase 'a' has no stored output");
+        expect(refused_resume('run lease expired')).toBeNull();
+        expect(refused_resume(null)).toBeNull();
     });
 });
 
@@ -114,5 +126,13 @@ describe('read_failure', () => {
         expect(f!.chain.map((s) => s.run_id)).toEqual(['r1', 'c1']);
         expect(f!.resume_from).toBeNull();
         expect(await read_failure(control, null, { ...run, state: 'completed' }, phases, [], 'tok')).toBeNull();
+    });
+
+    it("a refused resume on the run's error leads the card; the stop reason is classified without it", async () => {
+        const control = { run_phases: vi.fn(async () => []), child_runs: vi.fn(async () => ({ items: [] })) } as any;
+        const crashed = { ...run, state: 'crashed', error: "Resume from 'review' refused by the daemon: Run is in state 'running'\nrun lease expired" };
+        const f = await read_failure(control, null, crashed, [], [], 'tok');
+        expect(f).toMatchObject({ reason: 'daemon_crashed', detail: crashed.error });
+        expect(f!.hint).toContain('still has this run live');
     });
 });

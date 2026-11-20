@@ -51,6 +51,27 @@ export interface FailureContext {
     review: RunFailureReviewData | null;
 }
 
+/** The line Core puts on a run's error when its daemon refused a resume (`RunService.note_refused_resume`). */
+const REFUSED_RESUME = /^Resume from '([^']*)' refused by the daemon: (.*)$/m;
+
+/** A refused resume noted on the run's error, and what to do about it; null when there is none. */
+export function refused_resume(error: string | null): { line: string; hint: string } | null {
+    const m = error ? REFUSED_RESUME.exec(error) : null;
+    if (!m) return null;
+    const [line, phase, why] = m;
+    const live = /state '(running|awaiting_input)'/.test(why);
+    return {
+        line,
+        hint: live
+            ? `Resuming from '${phase}' was refused: the daemon still has this run live. Stop it there (cliq instance stop <run>), then resume again.`
+            : `Resuming from '${phase}' was refused by the daemon: ${why}`,
+    };
+}
+
+/** An error without the refused-resume line (that line is about the resume, not why the run stopped). */
+const without_refusal = (error: string | null): string | null =>
+    str((error ?? '').split('\n').filter((l) => !REFUSED_RESUME.test(l)).join('\n').trim());
+
 /**
  * The reason, a one-line summary and (for reasons with a known fix) a hint. Ordered checks:
  * cancelled / daemon crash, then reviews, then the error text (permissions before generic
@@ -180,7 +201,8 @@ export async function read_failure(
         cur = child;
     }
 
-    const error = str(broke?.error) ?? str(cur.error) ?? str(run.error);
+    const refused = refused_resume(str(run.error));
+    const error = without_refusal(str(broke?.error) ?? str(cur.error) ?? str(run.error));
     let review: RunFailureReviewData | null = null;
     // The Hug gate names its Hug in the reason it escalates with ("Review <hug_id> …").
     const hug_id = error ? /review ([0-9a-f][0-9a-f-]{15,})/i.exec(error)?.[1] : undefined;
@@ -198,8 +220,9 @@ export async function read_failure(
     return {
         reason,
         summary,
-        detail: error,
-        hint,
+        detail: refused ? [refused.line, error].filter(Boolean).join('\n') : error,
+        // A resume the daemon refused comes first: it's what the person is waiting on.
+        hint: refused?.hint ?? hint,
         chain,
         resume_from: (is_review ? review?.route_targets[0] : null) ?? broke?.phase ?? null,
         review,
