@@ -6,7 +6,7 @@
 import type { SessionRecord } from '../repositories/session_store.js';
 import type { ScopeData } from '../schemas/orgs_types.js';
 import type {
-    SessionData, LoginData, CliLoginData, OrgDefaultData,
+    SessionData, SessionCoreData, LoginData, CliLoginData, OrgDefaultData,
 } from '../schemas/session_types.js';
 import { error_fields } from '../lib/best_effort.js';
 import { get_logger } from '../lib/log.js';
@@ -58,7 +58,7 @@ export function parse_orgs_json(orgs_json: string | null | undefined): OrgDefaul
 }
 
 /** `session/get` — the acted-as user straight from the session row. */
-export function to_session_data(session: SessionRecord): SessionData {
+export function to_session_data(session: SessionRecord): SessionCoreData {
     return {
         user: {
             id: session.act_as_user_id,

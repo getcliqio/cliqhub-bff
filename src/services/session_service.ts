@@ -21,7 +21,7 @@ import type { EnvConfig } from '../config/env.js';
 import type { UserVO } from '../types/core/users.js';
 import type { OrgDefaultVO } from '../types/core/identity.js';
 import type {
-    SessionCreateInput, SessionUpdateInput, SessionData, LoginData, SessionDeleteData,
+    SessionCreateInput, SessionUpdateInput, SessionData, SessionCoreData, LoginData, SessionDeleteData,
 } from '../schemas/session_types.js';
 import type { AuthSignupInput } from '../schemas/auth_types.js';
 import { to_user_data } from '../mappers/users_mapper.js';
@@ -157,7 +157,7 @@ export class SessionService {
      * when Core is unreachable the session row's snapshot is returned.
      */
     async get(session: SessionRecord): Promise<SessionData> {
-        const data = to_session_data(session);
+        const data = { ...to_session_data(session), gethugs_app_url: this._config.gethugs_app_url };
         const live = await best_effort(log, 'session_profile_read_failed',
             this._identity_repo.get_user_by_id(session.act_as_user_id, session.target_token, true), null);
         if (!live) return data;
@@ -178,10 +178,10 @@ export class SessionService {
      * @throws ApiError 403 when the actor is not a site admin; 400 when acting as oneself.
      */
     async update(session: SessionRecord, input: SessionUpdateInput): Promise<SessionData> {
-        if (input.act_as_user_id === null) {
-            return this._exit_act_as(session);
-        }
-        return this._enter_act_as(session, input.act_as_user_id);
+        const data = input.act_as_user_id === null
+            ? await this._exit_act_as(session)
+            : await this._enter_act_as(session, input.act_as_user_id);
+        return { ...data, gethugs_app_url: this._config.gethugs_app_url };
     }
 
     /** Revokes the session's PATs and destroys it (nothing to do without a session). */
@@ -198,7 +198,7 @@ export class SessionService {
     private async _enter_act_as(
         session: SessionRecord,
         target_user_id: string,
-    ): Promise<SessionData> {
+    ): Promise<SessionCoreData> {
         if (session.actor_role !== 'admin') {
             throw ApiError.forbidden('Site admin required');
         }
@@ -273,7 +273,7 @@ export class SessionService {
     }
 
     /** Back to the actor: revokes the act-as PAT and restores the actor's identity. */
-    private async _exit_act_as(session: SessionRecord): Promise<SessionData> {
+    private async _exit_act_as(session: SessionRecord): Promise<SessionCoreData> {
         if (session.act_as_user_id === session.user_id) {
             return this.get(session);
         }

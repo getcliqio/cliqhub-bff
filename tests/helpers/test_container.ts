@@ -31,6 +31,7 @@ export function test_config(): EnvConfig {
         artifact_max_mb: 50,
         content_origin: null,
         hub_origin: null,
+        gethugs_app_url: null,
     };
 }
 

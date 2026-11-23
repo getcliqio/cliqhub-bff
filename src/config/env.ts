@@ -37,6 +37,11 @@ export interface EnvConfig {
      * space-separated as CSP `frame-ancestors` takes them: the only pages allowed to frame a hug.
      */
     hub_origin: string | null;
+    /**
+     * The getHugs web app's origin (GETHUGS_APP_URL, e.g. `https://app.gethugs.ai`; PLAN-gethugs-step6-ui-link.md): where
+     * people answer Hugs and find what's waiting on them. Null: no link.
+     */
+    gethugs_app_url: string | null;
 }
 
 /** Express `trust proxy` value: off/on, a hop count, or addresses / subnets / presets. */
@@ -133,6 +138,7 @@ export function load_env(): EnvConfig {
         artifact_max_mb: parseInt(process.env.CLIQ_ARTIFACT_MAX_MB || '50', 10),
         content_origin: parse_origin('CONTENT_ORIGIN', process.env.CONTENT_ORIGIN),
         hub_origin: parse_origins('HUB_ORIGIN', process.env.HUB_ORIGIN),
+        gethugs_app_url: parse_origin('GETHUGS_APP_URL', process.env.GETHUGS_APP_URL),
     };
 }
 

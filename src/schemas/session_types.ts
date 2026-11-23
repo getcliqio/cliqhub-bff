@@ -65,7 +65,12 @@ export interface SessionData extends DefaultRealmFields {
     org_slugs: string[];
     acting_as: ActingAsData | null;
     orgs: OrgDefaultData[];
+    /** The getHugs web app (its inbox is `<gethugs_app_url>/hugs`); null when this CliqHub has none. */
+    gethugs_app_url: string | null;
 }
+
+/** A session as built from its record, before the service adds the links it serves with it. */
+export type SessionCoreData = Omit<SessionData, 'gethugs_app_url'>;
 
 /** `session/create`, `auth/signup`, `invitations/accept` (new user) — browser clients. */
 export interface LoginData extends DefaultRealmFields {
