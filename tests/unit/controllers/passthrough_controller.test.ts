@@ -39,6 +39,25 @@ function req_of(fields: Record<string, unknown>): Request {
 describe('PassthroughController.forward', () => {
     // No credential → 401 is the route table's job (tests/unit/routes/route_auth.test.ts).
 
+    it('a getHugs sign-in link is refused while a site admin acts as someone, and forwarded otherwise (PLAN-gethugs-step7-sign-in.md)', async () => {
+        const { handler, post_body } = build();
+        const next = vi.fn() as NextFunction;
+        await handler(req_of({
+            session_data: { target_token: 'pat-of-bob', user_id: 'admin-1', act_as_user_id: 'bob-1' },
+            path: '/v1/hugs/create_sign_in_link',
+            body: { org_id: 'o1' },
+        }), mock_res(), next);
+        expect(post_body).not.toHaveBeenCalled();
+        expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'forbidden', status: 403 }));
+
+        await handler(req_of({
+            session_data: { target_token: 'session-tok', user_id: 'bob-1', act_as_user_id: 'bob-1' },
+            path: '/v1/hugs/create_sign_in_link',
+            body: { org_id: 'o1' },
+        }), mock_res(), vi.fn() as NextFunction);
+        expect(post_body).toHaveBeenCalledWith('/v1/hugs/create_sign_in_link', { org_id: 'o1' }, 'session-tok', {});
+    });
+
     it('prefers Authorization Bearer over the session token', async () => {
         const { handler, post_body } = build();
         const res = mock_res();

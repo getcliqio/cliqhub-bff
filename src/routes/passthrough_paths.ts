@@ -111,6 +111,8 @@ export const PASSTHROUGH_PATHS: Readonly<Record<string, Extract<RouteAuth, 'toke
     '/v1/hugs/create': 'token',
     '/v1/hugs/close': 'token',
     '/v1/hugs/get_events': 'token',
+    // A link that signs the person in to getHugs (PLAN-gethugs-step7-sign-in.md); never while acting as someone.
+    '/v1/hugs/create_sign_in_link': 'token',
 
     // ── Notifications: channels, rules, in-app ────────────────────────────
     '/v1/notification_channels/get': 'token',
@@ -146,3 +148,9 @@ export const PASSTHROUGH_PATHS: Readonly<Record<string, Extract<RouteAuth, 'toke
     '/v1/settings/set': 'site_admin',
     '/v1/settings/remove': 'site_admin',
 };
+
+/**
+ * Forwarded paths refused while a site admin acts as someone: a link that signs in to getHugs would sign the admin in
+ * as that person (PLAN-gethugs-step7-sign-in.md).
+ */
+export const NOT_WHILE_ACTING_AS: ReadonlySet<string> = new Set(['/v1/hugs/create_sign_in_link']);
