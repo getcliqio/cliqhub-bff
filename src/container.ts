@@ -53,8 +53,6 @@ import { RunTelemetryService } from './services/run_telemetry_service.js';
 import { RealmHostPageService } from './services/realm_host_page_service.js';
 import { TeamPageService } from './services/team_page_service.js';
 import { AgentPageService } from './services/agent_page_service.js';
-import { HugPageService } from './services/hug_page_service.js';
-import { HugContentService } from './services/hug_content_service.js';
 import { AdminPageService } from './services/admin_page_service.js';
 
 // ── Controllers ─────────────────────────────────────────────────────
@@ -96,20 +94,16 @@ import { TeamListController } from './controllers/team_list_controller.js';
 import { TeamPageController } from './controllers/team_page_controller.js';
 import { AgentListController } from './controllers/agent_list_controller.js';
 import { AgentPageController } from './controllers/agent_page_controller.js';
-import { HugPageController } from './controllers/hug_page_controller.js';
 import { AdminHomeController } from './controllers/admin_home_controller.js';
 import { AdminListController } from './controllers/admin_list_controller.js';
 import { SlidingWindowLimiter } from './lib/sliding_window_limiter.js';
-import { FORGOT_PASSWORD_PER_ADDRESS, HUG_CONTENT_PER_ADDRESS } from './config/limits.js';
+import { FORGOT_PASSWORD_PER_ADDRESS } from './config/limits.js';
 
 /** Every singleton the app wires: config, store, Core client, repositories, services, controllers. */
 export interface Container {
     config: EnvConfig;
     session_store: SessionStore;
     core_client: CoreClient;
-    /** Hug frontend files on the content origin (PLAN-hug-widgets §11.2). */
-    hug_content: HugContentService;
-    hug_content_limiter: SlidingWindowLimiter;
     /** Is the running Core new enough for this BFF? (Core `GET /v1/health` api_version) */
     core_compat: CoreCompatService;
     session_service: SessionService;
@@ -156,7 +150,6 @@ export interface Container {
     team_page_controller: TeamPageController;
     agent_list_controller: AgentListController;
     agent_page_controller: AgentPageController;
-    hug_page_controller: HugPageController;
     admin_home_controller: AdminHomeController;
     admin_list_controller: AdminListController;
 }
@@ -190,8 +183,6 @@ export function build_container(deps: {
     const teams_repo = new TeamsRepository(core_client);
     const control_repo = new ControlRepository(core_client);
     const run_telemetry_service = new RunTelemetryService(core_reads, control_repo);
-    const hug_content = new HugContentService(new CoreProxyRepository(core_client), config.content_origin, config.hub_origin);
-    const hug_page_service = new HugPageService(core_reads, (run_id, token) => run_telemetry_service.workflow_summary(run_id, token), hug_content);
     const dashboard_repo = new DashboardRepository(core_client);
 
     // Services shared by several controllers
@@ -207,8 +198,6 @@ export function build_container(deps: {
         config,
         session_store,
         core_client,
-        hug_content,
-        hug_content_limiter: new SlidingWindowLimiter(HUG_CONTENT_PER_ADDRESS.limit, HUG_CONTENT_PER_ADDRESS.window_ms),
         core_compat,
         session_service,
         hydrate_bearer: (token) => session_service.hydrate_bearer(token),
@@ -256,8 +245,11 @@ export function build_container(deps: {
         )),
         run_detail_controller: new RunDetailController(new RunDetailService(
             control_repo,
-            // "Why it failed": the Hug a gate stopped at, read like the Hug page reads it.
-            async (hug_id, token) => hug_page_service.hug({ hug_id }, token),
+            // "Why it failed": the Hug a gate stopped at (Core's hugs/get_by_id).
+            async (hug_id, token) => {
+                const res = await core_reads.read('hugs.get_by_id', { hug_id }, token) as { data?: Record<string, unknown> };
+                return (res && typeof res === 'object' && 'data' in res ? res.data : res) as Record<string, unknown>;
+            },
         )),
         realm_runs_controller: new RealmRunsController(new RealmRunsService(control_repo)),
         realm_teams_controller: new RealmTeamsController(new RealmTeamsService(control_repo, teams_repo)),
@@ -272,7 +264,6 @@ export function build_container(deps: {
         team_page_controller: new TeamPageController(team_page_service),
         agent_list_controller: new AgentListController(agent_page_service),
         agent_page_controller: new AgentPageController(agent_page_service),
-        hug_page_controller: new HugPageController(hug_page_service),
         admin_home_controller: new AdminHomeController(admin_page_service),
         admin_list_controller: new AdminListController(admin_page_service),
     };

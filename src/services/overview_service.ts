@@ -16,7 +16,7 @@ import type { InboxService } from './inbox_service.js';
 import { ApiError } from '../errors/api_error.js';
 import { get_logger } from '../lib/log.js';
 import { best_effort, error_fields } from '../lib/best_effort.js';
-import { to_overview_org_data, to_overview_error_org_data, to_overview_recent_items, to_overview_hug_items, to_overview_run_items, sum_overview_counts } from '../mappers/overview_mapper.js';
+import { to_overview_org_data, to_overview_error_org_data, to_overview_recent_items, to_overview_run_items, sum_overview_counts } from '../mappers/overview_mapper.js';
 
 const log = get_logger('svc.overview');
 
@@ -70,14 +70,12 @@ export class OverviewService {
         const orgs: OverviewOrgData[] = settled.map((s) => this.to_org(s));
         const ok_orgs = orgs.filter((o) => o.status === 'ok');
 
-        // Merge actionable + live items across orgs, tagging each with org/realm context.
-        const needs_you: OverviewItemData[] = [];
+        // Merge live and recent runs across orgs, tagging each with org/realm context.
         const live_runs: OverviewItemData[] = [];
         const recent_runs: OverviewItemData[] = [];
         for (const s of settled) {
             if (s.summary.status !== 'fulfilled') continue;
             const summary = s.summary.value;
-            needs_you.push(...to_overview_hug_items(s.org, summary.open_hugs ?? []));
             const runs = to_overview_run_items(s.org, summary.live_runs ?? []);
             live_runs.push(...runs.filter((r) => r.state === 'running'));
             recent_runs.push(...to_overview_recent_items(s.org, summary.recent_runs ?? []));
@@ -90,7 +88,6 @@ export class OverviewService {
                 orgs: orgs.length,
                 realms: ok_orgs.reduce((n, o) => n + o.realms.length, 0),
             },
-            needs_you: this.newest_first(needs_you),
             live_runs: this.newest_first(live_runs),
             recent_runs: this.newest_first(recent_runs),
             partial: orgs.some((o) => o.status === 'error'),

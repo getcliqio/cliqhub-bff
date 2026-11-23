@@ -135,7 +135,6 @@ const OWN_ROUTES: Record<string, RouteAuth> = {
     'POST /v1/team_page/get': 'session',
     'POST /v1/agent_list/get': 'session',
     'POST /v1/agent_page/get': 'session',
-    'POST /v1/hug_page/get': 'session',
     'POST /v1/admin_home/get': 'site_admin',
     'POST /v1/admin_list/get': 'site_admin',
 

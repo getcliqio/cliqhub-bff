@@ -28,20 +28,10 @@ export interface EnvConfig {
     /** Largest artifact upload the BFF forwards, in MB (CLIQ_ARTIFACT_MAX_MB, as Core). */
     artifact_max_mb: number;
     /**
-     * Where hug frontends are served from (CONTENT_ORIGIN, e.g. `https://content.cliqhub.io`; PLAN-hug-widgets §7.1):
-     * the frame URL and the only host the content route answers on. Null: no content route, no hug frames.
-     */
-    content_origin: string | null;
-    /**
-     * The Hub's own origins (HUB_ORIGIN, one or more separated by spaces or commas — e.g. the bare domain and `www`),
-     * space-separated as CSP `frame-ancestors` takes them: the only pages allowed to frame a hug.
-     */
-    hub_origin: string | null;
-    /**
      * The getHugs web app's origin (GETHUGS_APP_URL, e.g. `https://app.gethugs.ai`; PLAN-gethugs-step6-ui-link.md): where
-     * people answer Hugs and find what's waiting on them. Null: no link.
+     * people answer Hugs and find what's waiting on them. Required (PLAN-gethugs-step8-cutover.md decision 9).
      */
-    gethugs_app_url: string | null;
+    gethugs_app_url: string;
 }
 
 /** Express `trust proxy` value: off/on, a hop count, or addresses / subnets / presets. */
@@ -136,9 +126,7 @@ export function load_env(): EnvConfig {
         static_dir: process.env.STATIC_DIR || '',
         trust_proxy: parse_trust_proxy(process.env.TRUST_PROXY),
         artifact_max_mb: parseInt(process.env.CLIQ_ARTIFACT_MAX_MB || '50', 10),
-        content_origin: parse_origin('CONTENT_ORIGIN', process.env.CONTENT_ORIGIN),
-        hub_origin: parse_origins('HUB_ORIGIN', process.env.HUB_ORIGIN),
-        gethugs_app_url: parse_origin('GETHUGS_APP_URL', process.env.GETHUGS_APP_URL),
+        gethugs_app_url: parse_origin('GETHUGS_APP_URL', required('GETHUGS_APP_URL'))!,
     };
 }
 
@@ -153,17 +141,7 @@ export function parse_origin(key: string, raw: string | undefined): string | nul
     let url: URL;
     try { url = new URL(value); } catch { throw new Error(`${key} is not a URL: ${value}`); }
     if (!['http:', 'https:'].includes(url.protocol) || url.origin !== value.replace(/\/$/, '')) {
-        throw new Error(`${key} must be an origin like https://content.example.com (no path): ${value}`);
+        throw new Error(`${key} must be an origin like https://app.gethugs.ai (no path): ${value}`);
     }
     return url.origin;
-}
-
-/**
- * One or more origins (separated by spaces or commas), space-separated, or null when unset.
- *
- * @throws Error when any of them isn't an http(s) origin (a start-up fault).
- */
-export function parse_origins(key: string, raw: string | undefined): string | null {
-    const origins = (raw ?? '').split(/[\s,]+/).filter(Boolean).map((one) => parse_origin(key, one)!);
-    return origins.length ? [...new Set(origins)].join(' ') : null;
 }

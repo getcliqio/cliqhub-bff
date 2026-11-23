@@ -110,7 +110,8 @@ describe('BFF route surface audit', () => {
 			expect(PASSTHROUGH).toContain(route);
 		}
 		for (const dropped of [
-			// Replaced by Hugs (PLAN-hug-requests): answered through /v1/hugs/respond.
+			// Replaced by Hugs (PLAN-hug-requests), which people answer in getHugs.
+			'/v1/hugs/respond',
 			'/v1/runs/supply_inputs',
 			'/v1/reviews/get',
 			'/v1/reviews/verdict',

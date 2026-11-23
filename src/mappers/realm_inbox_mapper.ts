@@ -1,6 +1,6 @@
-/** Realm inbox — Core realms, runs and Hugs → inbox items. */
+/** Realm inbox — Core realms and runs → inbox items. */
 
-import type { ControlHugVO, ControlRealmVO, ControlRunVO } from '../types/core/control.js';
+import type { ControlRealmVO, ControlRunVO } from '../types/core/control.js';
 import { ApiError } from '../errors/api_error.js';
 import type { ControlRealmData, InboxItemData, InboxSectionStatusData } from '../schemas/realm_inbox_types.js';
 
@@ -10,25 +10,6 @@ export const num_or_null = (v: unknown): number | null => (typeof v === 'number'
 /** Realm header (name falls back to slug). */
 export function to_control_realm_data(r: ControlRealmVO): ControlRealmData {
     return { id: r.id, slug: r.slug, name: r.name || r.slug, org_slug: r.org_slug ?? null };
-}
-
-/** Hug → inbox item (title falls back to the run name). */
-export function to_inbox_hug_item(h: ControlHugVO): InboxItemData {
-    return {
-        kind: 'hug',
-        id: h.hug_id,
-        run_id: h.run_id ?? null,
-        title: h.title || h.run_name || 'Input requested',
-        summary: h.summary ?? null,
-        team: h.team ?? null,
-        phase: h.phase ?? null,
-        state: h.status ?? 'open',
-        at: num_or_null(h.created_at),
-        error: null,
-        expires_at: num_or_null(h.expires_at),
-        responded: typeof h.responded === 'boolean' ? h.responded : null,
-        origin: null,
-    };
 }
 
 /** Run → inbox item of the given kind; `at` is when it failed (failed) or last moved (others). */
@@ -47,8 +28,6 @@ export function to_inbox_run_item(r: ControlRunVO, kind: 'input' | 'failed' | 'r
         state: r.state,
         at,
         error: r.error ?? null,
-        expires_at: null,
-        responded: null,
         origin: typeof r.origin === 'string' ? r.origin : null,
     };
 }

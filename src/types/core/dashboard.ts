@@ -3,7 +3,6 @@
  * Only the fields the BFF overview composes are typed; Core sends more.
  */
 
-import type { ControlHugVO } from './control.js';
 
 /** A live / recent run in the summary. */
 export interface DashboardRunVO {
@@ -19,10 +18,7 @@ export interface DashboardRunVO {
     completed_at?: number | null;
 }
 
-/** An open Hug in the summary (Core caps the list at 5). */
-export type DashboardHugVO = ControlHugVO;
-
-/** `dashboard/summary` — org counts plus live runs and open Hugs. */
+/** `dashboard/summary` — org counts plus live and recent runs. */
 export interface DashboardSummaryVO {
     counts?: {
         active_runs?: number;
@@ -33,11 +29,9 @@ export interface DashboardSummaryVO {
         daemons_stale?: number;
         daemons_offline?: number;
         daemons_total?: number;
-        open_hugs?: number;
         realms?: number;
     };
     live_runs?: DashboardRunVO[];
-    open_hugs?: DashboardHugVO[];
     /** The org's most recent runs, any state (Core caps the list at 10). */
     recent_runs?: DashboardRunVO[];
 }
@@ -51,7 +45,6 @@ export interface DashboardRealmVO {
     last_activity_at?: number | null;
     daemons?: { online?: number; stale?: number; offline?: number; total?: number };
     runs?: { active?: number; awaiting_input?: number };
-    open_hugs?: number;
     recent_notifications?: number;
     /** The caller's level in this realm (Core API 6+). */
     level?: 'view' | 'operate' | 'admin';

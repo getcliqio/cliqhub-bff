@@ -22,9 +22,10 @@ function mocks() {
 }
 
 describe('inbox mapper', () => {
-    it('promotes Hug/channel ids from payload and leaves account rows unowned', () => {
-        const hug = to_inbox_item_data(row('h', 1, { event: 'hug.reminded', payload: { hug_id: 'hug-9' } }) as any, A as any);
-        expect(hug).toMatchObject({ hug_id: 'hug-9', org_slug: 'acme', at: 1 });
+    it('promotes channel ids from payload and leaves account rows unowned', () => {
+        const run = to_inbox_item_data(row('r', 1, { event: 'run.failed', payload: { hug_id: 'hug-9' } }) as any, A as any);
+        expect(run).toMatchObject({ org_slug: 'acme', at: 1 });
+        expect(run).not.toHaveProperty('hug_id');
         const fail = to_inbox_item_data(row('f', 1, { event: 'notification.failed', payload: { channel_id: 'c1', original_event_type: 'run.failed' } }) as any, A as any);
         expect(fail).toMatchObject({ channel_id: 'c1', original_event: 'run.failed' });
         expect(to_inbox_item_data(row('x', 1, { realm_id: null }) as any, A as any).org_id).toBeNull();

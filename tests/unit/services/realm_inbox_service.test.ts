@@ -11,7 +11,6 @@ function repo() {
     return {
         realm_by_slug: vi.fn().mockResolvedValue(realm),
         realm_by_id: vi.fn().mockResolvedValue(realm),
-        open_hugs: vi.fn().mockResolvedValue({ items: [], total: 0 }),
         run_hugs: vi.fn().mockResolvedValue([]),
         runs: vi.fn().mockResolvedValue({ items: [], total: 0 }),
         run_by_id: vi.fn(),
@@ -32,10 +31,9 @@ describe('RealmInboxService', () => {
         service = new RealmInboxService(control as any, () => NOW);
     });
 
-    it('resolves the realm by org + slug with the caller token, then reads four sections for that realm id', async () => {
+    it('resolves the realm by org + slug with the caller token, then reads three sections for that realm id (no Hugs)', async () => {
         await service.get({ org_slug: 'acme', slug: 'prod' }, 'tok');
         expect(control.realm_by_slug).toHaveBeenCalledWith('acme', 'prod', 'tok');
-        expect(control.open_hugs).toHaveBeenCalledWith('realm-1', 'tok');
         const filters = control.runs.mock.calls.map((c) => c[0]);
         expect(filters).toEqual([
             { realm_id: 'realm-1', state: 'awaiting_input', limit: 50 },
@@ -49,37 +47,36 @@ describe('RealmInboxService', () => {
         control.realm_by_slug.mockRejectedValue(new ApiError('forbidden', 'Not a realm member', 403));
         await expect(service.get({ org_slug: 'acme', slug: 'prod' }, 'tok')).rejects.toMatchObject({ status: 403 });
         expect(control.runs).not.toHaveBeenCalled();
-        expect(control.open_hugs).not.toHaveBeenCalled();
     });
 
-    it('merges Hugs, awaiting input and failures newest first; running goes to live', async () => {
-        control.open_hugs.mockResolvedValue({ items: [{ hug_id: 'hug-1', title: 'Approve', run_id: 'r1', phase: 'gate', created_at: 5000, expires_at: 9000, status: 'open', responded: false }], total: 1 });
+    it('merges awaiting input and failures newest first; running goes to live', async () => {
         control.runs.mockImplementation(async (f: any) => {
             if (f.state === 'awaiting_input') return { items: [run('r-wait', 'awaiting_input', { last_updated_at: 7000, current_phase: 'intake' })], total: 3 };
             if (Array.isArray(f.state)) return { items: [run('r-fail', 'crashed', { completed_at: 6000, error: 'boom' })], total: 1 };
             return { items: [run('r-live', 'running')], total: 1 };
         });
         const dto = await service.get({ org_slug: 'acme', slug: 'prod' }, 'tok');
-        expect(dto.items.map((i) => [i.kind, i.id])).toEqual([['input', 'r-wait'], ['failed', 'r-fail'], ['hug', 'hug-1']]);
+        expect(dto.items.map((i) => [i.kind, i.id])).toEqual([['input', 'r-wait'], ['failed', 'r-fail']]);
         expect(dto.items[0].phase).toBe('intake');
         expect(dto.items[1]).toMatchObject({ state: 'crashed', error: 'boom', at: 6000 });
-        expect(dto.items[2]).toMatchObject({ run_id: 'r1', expires_at: 9000, responded: false, title: 'Approve' });
         expect(dto.live.map((i) => i.id)).toEqual(['r-live']);
         // Counts use Core totals, not page length.
-        expect(dto.counts).toEqual({ hugs: 1, awaiting_input: 3, failed_24h: 1, running: 1 });
+        expect(dto.counts).toEqual({ awaiting_input: 3, failed_24h: 1, running: 1 });
         expect(dto.realm).toEqual(realm);
         expect(dto.partial).toBe(false);
     });
 
     it('keeps the other sections when one Core read fails, and flags partial', async () => {
-        control.open_hugs.mockRejectedValue(new ApiError('upstream', 'hugs down', 502));
-        control.runs.mockImplementation(async (f: any) => (f.state === 'running' ? { items: [run('r-live', 'running')], total: 1 } : { items: [], total: 0 }));
+        control.runs.mockImplementation(async (f: any) => {
+            if (f.state === 'awaiting_input') throw new ApiError('upstream', 'runs down', 502);
+            return f.state === 'running' ? { items: [run('r-live', 'running')], total: 1 } : { items: [], total: 0 };
+        });
         const dto = await service.get({ org_slug: 'acme', slug: 'prod' }, 'tok');
         expect(dto.partial).toBe(true);
-        expect(dto.sections.hugs).toEqual({ status: 'error', error: 'hugs down' });
+        expect(dto.sections.awaiting_input).toEqual({ status: 'error', error: 'runs down' });
         expect(dto.sections.running.status).toBe('ok');
         expect(dto.live).toHaveLength(1);
-        expect(dto.counts.hugs).toBe(0);
+        expect(dto.counts.awaiting_input).toBe(0);
     });
 
     it('hides non-API error internals', async () => {
@@ -163,7 +160,6 @@ describe('RunDetailService', () => {
         expect(dto.phases[1]).toMatchObject({ started_at: null, error: null, agent: null });
         expect(dto.realm).toEqual(realm);
         expect(control.run_hugs).toHaveBeenCalledWith('r1', 'tok');
-        expect(control.open_hugs).not.toHaveBeenCalled();
         expect(dto.hugs).toEqual([{ id: 'hug-1', title: 'Approve plan', phase: 'gate', created_at: 9, expires_at: 99, responded: false }]);
         expect(dto.hug_rounds.map((r) => r.round)).toEqual([1, 2]);
         expect(control.run_artifacts).toHaveBeenCalledWith('r1', 'tok');

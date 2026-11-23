@@ -234,8 +234,8 @@ describe('SessionService', () => {
             expect(data.default_realm_qualified).toBe('alice.default');
         });
 
-        it('carries the getHugs web app (PLAN-gethugs-step6-ui-link.md), null when this CliqHub has none', async () => {
-            expect((await service.get(base_session())).gethugs_app_url).toBeNull();
+        it('carries the getHugs web app (PLAN-gethugs-step6-ui-link.md)', async () => {
+            expect((await service.get(base_session())).gethugs_app_url).toBe('http://app.gethugs.test');
             const linked = new SessionService(mock_identity_repo as any, mock_session_store as any, { ...test_config(), gethugs_app_url: 'https://app.gethugs.ai' });
             expect((await linked.get(base_session())).gethugs_app_url).toBe('https://app.gethugs.ai');
         });

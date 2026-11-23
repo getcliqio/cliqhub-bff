@@ -91,14 +91,6 @@ export class ControlRepository {
         return res.data.items;
     }
 
-    /** `POST /v1/hugs/get { realm_id, statuses: [open] }` — one page of a realm's open Hugs (those that reached the caller). */
-    async open_hugs(realm_id: string, token: string, limit = 50): Promise<ControlPageVO<ControlHugVO>> {
-        const res = await this._core.post_body<{ data: ControlPageVO<ControlHugVO> }>(
-            '/v1/hugs/get', { realm_id, statuses: ['open'], limit }, token,
-        );
-        return res.data;
-    }
-
     /** `POST /v1/runs/get { realm_id, … }` — one page of a realm's runs, newest-updated first. */
     async runs(filter: ControlRunsFilter, token: string): Promise<ControlPageVO<ControlRunVO>> {
         const res = await this._core.post_body<{ data: ControlPageVO<ControlRunVO> }>(

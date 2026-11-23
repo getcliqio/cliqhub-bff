@@ -90,16 +90,16 @@ describe('BFF realm composition routes', () => {
         });
     }
 
-    it('realm inbox composes one { ok, data } response from five Core reads', async () => {
+    it('realm inbox composes one { ok, data } response from four Core reads (no Hugs: they are in getHugs)', async () => {
         const sid = make_session();
         const core = mock_core();
         const res = await request(app).post('/v1/realm_inbox/get').set(CSRF).set('Cookie', `test_sid=${sid}`).send({ org_slug: 'acme', slug: 'prod' });
         expect(res.status).toBe(200);
         expect(res.body.ok).toBe(true);
         expect(res.body.data.realm).toEqual({ id: 'realm-1', slug: 'prod', name: 'Prod', org_slug: 'acme' });
-        expect(res.body.data.items.map((i: any) => i.kind)).toEqual(['input', 'hug']);
-        expect(res.body.data.counts).toEqual({ hugs: 1, awaiting_input: 1, failed_24h: 0, running: 0 });
-        expect(core.mock.calls.map((c) => c[0]).sort()).toEqual(['/v1/hugs/get', '/v1/realms/get_by_id', '/v1/runs/get', '/v1/runs/get', '/v1/runs/get']);
+        expect(res.body.data.items.map((i: any) => i.kind)).toEqual(['input']);
+        expect(res.body.data.counts).toEqual({ awaiting_input: 1, failed_24h: 0, running: 0 });
+        expect(core.mock.calls.map((c) => c[0]).sort()).toEqual(['/v1/realms/get_by_id', '/v1/runs/get', '/v1/runs/get', '/v1/runs/get']);
     });
 
     it('realm inbox passes a Core 403 through as an error envelope', async () => {

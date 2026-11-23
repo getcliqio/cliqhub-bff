@@ -2,11 +2,11 @@
  * Realm inbox — everything in one realm that needs a person (request schema + response data).
  *
  * Routes (controllers/realm_inbox_controller.ts):
- *   POST /v1/realm_inbox/get — open Hugs, runs awaiting input, recent failures, running runs;
+ *   POST /v1/realm_inbox/get — runs awaiting input, recent failures, running runs;
  *     with `summary: true` also the realm page summary (header, teams, daemons, people)
  *
- * BFF composition over Core: `/v1/realms/get_by_id { slug, org_slug }` → `/v1/hugs/get` (open)
- * + `/v1/runs/get` (awaiting_input | failed+crashed 24h | running).
+ * BFF composition over Core: `/v1/realms/get_by_id { slug, org_slug }` → `/v1/runs/get`
+ * (awaiting_input | failed+crashed 24h | running).
  */
 
 import { z } from 'zod';
@@ -36,27 +36,22 @@ export interface ControlRealmData {
 }
 
 /** The independent reads behind the inbox. */
-export type InboxSectionKey = 'hugs' | 'awaiting_input' | 'failed' | 'running';
+export type InboxSectionKey = 'awaiting_input' | 'failed' | 'running';
 
-/** One row of the inbox (a Hug or a run). */
+/** One row of the inbox (a run). */
 export interface InboxItemData {
-    kind: 'hug' | 'input' | 'failed' | 'run';
-    /** hug_id for Hugs, run_id otherwise. */
+    kind: 'input' | 'failed' | 'run';
+    /** The run's id. */
     id: string;
     run_id: string | null;
     title: string;
-    /** A Hug's plain-text summary, shown under its title; absent for runs. */
-    summary?: string | null;
     team: string | null;
     phase: string | null;
     state: string;
     /** Epoch ms used for ordering (requested / last updated / started). */
     at: number | null;
     error: string | null;
-    /** Hug-only: when it expires (ms), and whether the caller has answered it. */
-    expires_at: number | null;
-    responded: boolean | null;
-    /** Who initiated the run: `'hub'` (dispatched) or `'cli'` (local), or null for Hugs / pre-refactor runs. */
+    /** Who initiated the run: `'hub'` (dispatched) or `'cli'` (local), or null for pre-refactor runs. */
     origin: string | null;
 }
 
@@ -69,11 +64,11 @@ export interface InboxSectionStatusData {
 /** `realm_inbox/get` */
 export interface RealmInboxData {
     realm: ControlRealmData;
-    /** Everything that needs a person: open Hugs, awaiting input, failures (24h). Newest first. */
+    /** Everything that needs a person: awaiting input, failures (24h). Newest first. */
     items: InboxItemData[];
     /** Running now. Newest first. */
     live: InboxItemData[];
-    counts: { hugs: number; awaiting_input: number; failed_24h: number; running: number };
+    counts: { awaiting_input: number; failed_24h: number; running: number };
     sections: Record<InboxSectionKey, InboxSectionStatusData>;
     partial: boolean;
     /** Only with `summary: true`. */

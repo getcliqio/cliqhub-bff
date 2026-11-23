@@ -107,7 +107,6 @@ export const PASSTHROUGH_PATHS: Readonly<Record<string, Extract<RouteAuth, 'toke
     // create / close / get_events are daemon-only; Core enforces that.
     '/v1/hugs/get': 'token',
     '/v1/hugs/get_by_id': 'token',
-    '/v1/hugs/respond': 'token',
     '/v1/hugs/create': 'token',
     '/v1/hugs/close': 'token',
     '/v1/hugs/get_events': 'token',

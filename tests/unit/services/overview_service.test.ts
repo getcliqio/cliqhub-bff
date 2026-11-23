@@ -11,14 +11,10 @@ const org = (id: string, slug: string, role = 'member') => ({ id, slug, display_
 function summary(over: Record<string, unknown> = {}) {
     return {
         ok: true,
-        counts: { active_runs: 2, awaiting_input: 1, failed_24h: 1, completed_24h: 5, daemons_online: 3, daemons_total: 4, open_hugs: 5 },
+        counts: { active_runs: 2, awaiting_input: 1, failed_24h: 1, completed_24h: 5, daemons_online: 3, daemons_total: 4 },
         live_runs: [
             { run_id: 'r-run', run_name: 'Build', state: 'running', team_label: '@cliq/dev', realm_id: 'realm-1', realm_slug: 'prod', started_at: 2000 },
             { run_id: 'r-wait', run_name: 'Needs input', state: 'awaiting_input', team_label: '@cliq/dev', realm_id: 'realm-1', realm_slug: 'prod', started_at: 3000 },
-        ],
-        open_hugs: [
-            { hug_id: 'hug-1', title: 'Approve design', phase: 'design-review', team: '@cliq/dev', realm_id: 'realm-1', realm_slug: 'prod', org_slug: 'acme', run_id: 'r-run', created_at: 4000, status: 'open', responded: false },
-            { hug_id: 'hug-answered', title: 'Answered', status: 'open', responded: true, created_at: 9999 },
         ],
         ...over,
     };
@@ -28,8 +24,8 @@ function realms() {
     return {
         ok: true,
         realms: [
-            { id: 'realm-1', slug: 'prod', org_slug: 'acme', name: 'Prod', last_activity_at: 10, daemons: { online: 2, stale: 0, offline: 1, total: 3 }, runs: { active: 2, awaiting_input: 1 }, open_hugs: 3 },
-            { id: 'realm-2', slug: 'stage', org_slug: 'acme', name: 'Stage', last_activity_at: 20, daemons: { online: 1, total: 1 }, runs: { active: 0, awaiting_input: 0 }, open_hugs: 1 },
+            { id: 'realm-1', slug: 'prod', org_slug: 'acme', name: 'Prod', last_activity_at: 10, daemons: { online: 2, stale: 0, offline: 1, total: 3 }, runs: { active: 2, awaiting_input: 1 } },
+            { id: 'realm-2', slug: 'stage', org_slug: 'acme', name: 'Stage', last_activity_at: 20, daemons: { online: 1, total: 1 }, runs: { active: 0, awaiting_input: 0 } },
         ],
     };
 }
@@ -54,7 +50,7 @@ describe('OverviewService', () => {
         orgs_repo.get.mockResolvedValue({ orgs: [] });
         const dto = await service.get({}, 't');
         expect(dto.orgs).toEqual([]);
-        expect(dto.totals).toMatchObject({ orgs: 0, realms: 0, needs_you: 0 });
+        expect(dto.totals).toMatchObject({ orgs: 0, realms: 0, awaiting_input: 0 });
         expect(dto.partial).toBe(false);
         expect(dash_repo.summary).not.toHaveBeenCalled();
     });
@@ -69,35 +65,30 @@ describe('OverviewService', () => {
         for (const call of [...dash_repo.summary.mock.calls, ...dash_repo.realms.mock.calls]) expect(call[1]).toBe('t');
     });
 
-    it('maps one org: role, realm rollups, counts (open Hugs from realms, not the capped list)', async () => {
+    it('maps one org: role, realm rollups, counts (no Hug counts: getHugs has what waits on people)', async () => {
         orgs_repo.get.mockResolvedValue({ orgs: [org(ORG_A, 'acme', 'owner')] });
         dash_repo.summary.mockResolvedValue(summary());
         dash_repo.realms.mockResolvedValue(realms());
         const dto = await service.get({}, 't');
         const o = dto.orgs[0];
         expect(o).toMatchObject({ id: ORG_A, slug: 'acme', display_name: 'ACME', role: 'owner', status: 'ok', error: null });
-        expect(o.counts).toEqual({ needs_you: 4, open_hugs: 4, awaiting_input: 1, active_runs: 2, failed_24h: 1, completed_24h: 5, daemons_online: 3, daemons_total: 4 });
+        expect(o.counts).toEqual({ awaiting_input: 1, active_runs: 2, failed_24h: 1, completed_24h: 5, daemons_online: 3, daemons_total: 4 });
         // Sorted by recent activity; missing daemon fields default to 0.
         expect(o.realms.map((r) => r.slug)).toEqual(['stage', 'prod']);
-        expect(o.realms[0]).toMatchObject({ org_id: ORG_A, org_slug: 'acme', daemons: { online: 1, stale: 0, offline: 0, total: 1 }, needs_you: 1 });
-        expect(o.realms[1]).toMatchObject({ open_hugs: 3, awaiting_input: 1, needs_you: 3 });
+        expect(o.realms[0]).toMatchObject({ org_id: ORG_A, org_slug: 'acme', daemons: { online: 1, stale: 0, offline: 0, total: 1 } });
+        expect(o.realms[1]).toMatchObject({ awaiting_input: 1 });
     });
 
-    it('merges needs_you (open, unanswered Hugs — not awaiting runs) and live runs, newest first, tagged by org', async () => {
+    it('merges live runs, newest first, tagged by org; no Hug items', async () => {
         orgs_repo.get.mockResolvedValue({ orgs: [org(ORG_A, 'acme'), org(ORG_B, 'beta')] });
         dash_repo.summary.mockImplementation(async ({ org_id: id }: { org_id: string }) => (id === ORG_A
             ? summary()
             : summary({
                 live_runs: [{ run_id: 'b-run', state: 'running', started_at: 5000 }],
-                open_hugs: [{ hug_id: 'b-hug', phase: 'qa', created_at: 6000, status: 'open' }],
             })));
         dash_repo.realms.mockResolvedValue(realms());
         const dto = await service.get({}, 't');
-        expect(dto.needs_you.map((i) => [i.id, i.kind, i.org_slug])).toEqual([
-            ['b-hug', 'hug', 'beta'],
-            ['hug-1', 'hug', 'acme'],
-        ]);
-        expect(dto.needs_you[0].title).toBe('Input for qa');
+        expect(dto).not.toHaveProperty('needs_you');
         expect(dto.live_runs.map((i) => i.id)).toEqual(['b-run', 'r-run']);
         expect(dto.totals).toMatchObject({ orgs: 2, realms: 4, active_runs: 4, failed_24h: 2 });
     });
@@ -129,7 +120,7 @@ describe('OverviewService', () => {
         expect(dto.partial).toBe(true);
         const beta = dto.orgs.find((o) => o.slug === 'beta')!;
         expect(beta).toMatchObject({ status: 'error', error: 'No access to org', realms: [] });
-        expect(beta.counts.needs_you).toBe(0);
+        expect(beta.counts.active_runs).toBe(0);
         // Totals only include orgs that loaded.
         expect(dto.totals).toMatchObject({ orgs: 2, realms: 2, active_runs: 2 });
     });
@@ -172,7 +163,7 @@ describe('OverviewService', () => {
             peak = Math.max(peak, in_flight);
             await new Promise((r) => setTimeout(r, 5));
             in_flight--;
-            return summary({ live_runs: [], open_hugs: [] });
+            return summary({ live_runs: [] });
         });
         dash_repo.realms.mockResolvedValue({ realms: [] });
         const dto = await service.get({}, 't');
@@ -183,12 +174,12 @@ describe('OverviewService', () => {
 
     it('caps merged lists', async () => {
         orgs_repo.get.mockResolvedValue({ orgs: [org(ORG_A, 'acme')] });
-        const hugs = Array.from({ length: 40 }, (_, i) => ({ hug_id: `r${i}`, created_at: i, status: 'open' }));
-        dash_repo.summary.mockResolvedValue(summary({ open_hugs: hugs, live_runs: [] }));
+        const runs = Array.from({ length: 40 }, (_, i) => ({ run_id: `r${i}`, state: 'running', started_at: i }));
+        dash_repo.summary.mockResolvedValue(summary({ live_runs: runs }));
         dash_repo.realms.mockResolvedValue(realms());
         const dto = await service.get({}, 't');
-        expect(dto.needs_you).toHaveLength(OverviewService.MAX_ITEMS);
-        expect(dto.needs_you[0].id).toBe('r39');
+        expect(dto.live_runs).toHaveLength(OverviewService.MAX_ITEMS);
+        expect(dto.live_runs[0].id).toBe('r39');
     });
 
     it('composes the bell summary through InboxService over the selected orgs', async () => {
