@@ -25,7 +25,10 @@ export function is_newer(latest: string | null | undefined, current: string | nu
  * @param slug - Team slug.
  * @param latest_version - Latest published version, or null when unknown / not published.
  */
-export function to_realm_team_row(r: TeamVO, scope: string | null, slug: string, latest_version: string | null): RealmTeamRowData {
+export function to_realm_team_row(
+    r: TeamVO, scope: string | null, slug: string, latest_version: string | null,
+    published?: { by: RealmTeamRowData['latest_published_by']; at: number | null } | null,
+): RealmTeamRowData {
     return {
         team_id: r.id ?? null,
         version_id: r.version_id ?? null,
@@ -34,6 +37,8 @@ export function to_realm_team_row(r: TeamVO, scope: string | null, slug: string,
         label: r.label ?? (scope ? `@${scope}/${slug}` : slug),
         version: r.version ?? null,
         latest_version,
+        latest_published_by: published?.by?.id ? { id: published.by.id, username: published.by.username ?? null, display_name: published.by.display_name ?? null } : null,
+        latest_published_at: typeof published?.at === 'number' ? published.at : null,
         update_available: is_newer(latest_version, r.version),
         origin: r.origin ?? 'cli',
         in_team_list: Boolean(r.in_team_list),

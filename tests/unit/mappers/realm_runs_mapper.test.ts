@@ -33,6 +33,8 @@ describe('to_run_row', () => {
             current_phase: 'build',
             daemon_id: 'd1',
             origin: 'hub',
+            // Older Core (no started_by): nobody.
+            started_by: null,
             version: 'v3.0',
             started_at: 1000,
             completed_at: 2000,
@@ -41,6 +43,12 @@ describe('to_run_row', () => {
             // Not a sub-team run: no main run.
             parent: null,
         });
+    });
+
+    it('started_by: the person Core names (API 8); null when Core has none', () => {
+        expect(to_run_row(core_run({ started_by: { id: 'u1', username: 'sapan', display_name: 'Sapan Shah' } })).started_by)
+            .toEqual({ id: 'u1', username: 'sapan', display_name: 'Sapan Shah' });
+        expect(to_run_row(core_run({ started_by: null })).started_by).toBeNull();
     });
 
     it('a sub-team run carries its main run (id and the phase that started it)', () => {

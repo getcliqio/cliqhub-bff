@@ -63,6 +63,14 @@ describe('RealmTeamsService', () => {
         expect(dto.items[1]).toMatchObject({ description: null, use_when: [], not_for: [], required_inputs: [] });
     });
 
+    it('rows say who published the latest version and when (Core API 8); a local install has nobody', async () => {
+        const m = mocks();
+        m.teams.get_versions.mockResolvedValue({ name: 'feature-dev-js', scope: 'cliq', version: '2.5.0', published_at: 5000, published_by: { id: 'u1', username: 'sapan', display_name: 'Sapan Shah' } });
+        const dto = await new RealmTeamsService(m.control as any, m.teams as any).get({ org_slug: 'acme', slug: 'prod', limit: 10 }, 'tok');
+        expect(dto.items[0]).toMatchObject({ latest_version: '2.5.0', latest_published_at: 5000, latest_published_by: { id: 'u1', username: 'sapan', display_name: 'Sapan Shah' } });
+        expect(dto.items[1]).toMatchObject({ latest_published_by: null, latest_published_at: null });
+    });
+
     it('version lookup failing is ignored; page failing fails; realm gate first', async () => {
         const m = mocks();
         m.teams.get_versions.mockRejectedValue(new Error('x'));

@@ -50,6 +50,9 @@ export interface RealmTeamRowData {
     /** The version this realm runs (on its team list); for a team only daemons report, what they report. */
     version: string | null;
     latest_version: string | null;
+    /** Who published the latest version and when (published teams; null when unknown or before Core recorded it). */
+    latest_published_by: { id: string; username: string | null; display_name: string | null } | null;
+    latest_published_at: number | null;
     update_available: boolean;
     origin: 'hub' | 'cli';
     /** On the realm's team list (vs only found on a daemon). */

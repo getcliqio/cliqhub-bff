@@ -46,6 +46,8 @@ export interface RealmRunRowData {
     daemon_id: string | null;
     /** Who initiated this run: `'cli'` or `'hub'`, or null for pre-refactor runs. */
     origin: string | null;
+    /** The person who started it; null when Core doesn't know (or is older than API 8). */
+    started_by: { id: string; username: string | null; display_name: string | null } | null;
     /** Team version snapshot when the run was created. */
     version: string | null;
     started_at: number | null;
