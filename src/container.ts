@@ -258,6 +258,8 @@ export function build_container(deps: {
             control_repo,
             // "Why it failed": the Hug a gate stopped at, read like the Hug page reads it.
             async (hug_id, token) => hug_page_service.hug({ hug_id }, token),
+            // "What this phase does": the run's team version, read as team.yml defines it.
+            teams_repo,
         )),
         realm_runs_controller: new RealmRunsController(new RealmRunsService(control_repo)),
         realm_teams_controller: new RealmTeamsController(new RealmTeamsService(control_repo, teams_repo)),

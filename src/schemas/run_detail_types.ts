@@ -196,6 +196,26 @@ export interface RunDetailPhaseOutputData {
 export type RunDetailSectionKey = 'phases' | 'labels' | 'realm' | 'hugs' | 'artifacts' | 'events' | 'parent' | 'children';
 
 /** `run_detail/get` — the run, its phases, realm and open Hugs, with per-section status. */
+/** One phase as the run's team version defines it (team.yml), read as written. */
+export interface RunPhaseDefData {
+    name: string;
+    /** standard | gate | team (Core may add more). */
+    type: string;
+    agent: string | null;
+    /** The team's own words for what the phase does; null when it has none. */
+    description: string | null;
+    depends_on: string[];
+    /** Where a gate can send work back. */
+    route_targets: string[];
+    max_iterations: number | null;
+    /** An exec phase's commands. */
+    commands: string[];
+    /** The hug a phase asks with (`hug.name`), or `approval` for a review gate; null otherwise. */
+    hug: string | null;
+    /** A team phase's sub-team ref. */
+    team: string | null;
+}
+
 export interface RunDetailData {
     /** Core run row (get_by_id, with detail enrichment) + team_label/workspace_name from the list read. */
     run: Record<string, unknown> & { run_id: string; state: string };
@@ -209,6 +229,11 @@ export interface RunDetailData {
     artifacts: RunDetailArtifactData[];
     /** Each phase output (`kind: output` records), oldest first, read for display. */
     phase_outputs: RunDetailPhaseOutputData[];
+    /**
+     * Each phase as the run's team version defines it (team.yml), for "what this phase does".
+     * Empty when the version couldn't be read (absent from an older BFF).
+     */
+    phase_defs?: RunPhaseDefData[];
     /**
      * The run's attempts, oldest first (one entry when it was never resumed).
      * Null when the run's events could not be read.

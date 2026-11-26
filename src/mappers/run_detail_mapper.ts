@@ -5,6 +5,7 @@ import type { InAppNotificationVO } from '../types/core/notifications.js';
 import type {
     RunAttemptState, RunDetailArtifactData, RunDetailAttemptData, RunDetailChildData, RunDetailParentData,
     RunDetailPhaseAttemptData, RunDetailPhaseData, RunDetailPhaseOutputData, RunDetailHugData, RunDetailHugRoundData,
+    RunPhaseDefData,
 } from '../schemas/run_detail_types.js';
 import { num_or_null } from './realm_inbox_mapper.js';
 import { to_phase_output_view } from '../lib/phase_output_view.js';
@@ -328,3 +329,41 @@ export function to_run_detail_phase_output_data(a: ControlArtifactVO, content: s
     };
 }
 
+
+/** A string list from a team.yml field: strings, or objects named by one of `keys`. */
+function names_of(v: unknown, keys: string[]): string[] {
+    if (!Array.isArray(v)) return typeof v === 'string' && v ? [v] : [];
+    return v.map((x) => {
+        if (typeof x === 'string') return x;
+        if (x && typeof x === 'object') for (const k of keys) { const s = (x as Record<string, unknown>)[k]; if (typeof s === 'string' && s) return s; }
+        return '';
+    }).filter(Boolean);
+}
+
+/**
+ * One team.yml phase (`teams/get_phases`, as stored) → what the run page says about it.
+ * Tolerant of field spellings; null for an entry without a name.
+ */
+export function to_run_phase_def(raw: unknown): RunPhaseDefData | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const p = raw as Record<string, unknown>;
+    const s = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+    const name = s(p.name) ?? s(p.id);
+    if (!name) return null;
+    const hug_v = p.hug ?? p.review ?? p.human_review;
+    const hug = typeof hug_v === 'string' ? s(hug_v)
+        : hug_v && typeof hug_v === 'object' ? (s((hug_v as Record<string, unknown>).name) ?? 'approval')
+        : s(p.agent) === 'hug' ? 'approval' : null;
+    return {
+        name,
+        type: s(p.type) ?? 'standard',
+        agent: s(p.agent),
+        description: s(p.description),
+        depends_on: names_of(p.depends_on ?? p.needs, ['name']),
+        route_targets: names_of(p.route_targets, ['name', 'phase']),
+        max_iterations: typeof p.max_iterations === 'number' ? p.max_iterations : null,
+        commands: names_of(p.commands, ['run', 'name']),
+        hug,
+        team: s(p.team) ?? s(p.uses),
+    };
+}
