@@ -63,6 +63,22 @@ function attach_sub_runs(phases: TelemetryPhaseData[], subs: SubRun[]): void {
     }
 }
 
+/**
+ * Every sub-team run's agent bars, nested ones included, each labelled with where it ran
+ * ("build › parser-builder › collect-history"), so the parent's time split and agent table count
+ * the work its sub-teams did (otherwise a map / sub-team phase's time reads as queued).
+ */
+export function sub_run_bars(subs: Array<TelemetrySubRunData & { parent_phase?: string | null }>, prefix = ''): TelemetryBarData[] {
+    const out: TelemetryBarData[] = [];
+    for (const r of subs) {
+        const team = (r.team ?? '').split('/').pop() || 'sub-team';
+        const at = [prefix, r.parent_phase ?? null, team].filter(Boolean).join(' › ');
+        out.push(...r.bars.map((b) => ({ ...b, phase: `${at} › ${b.phase}` })));
+        for (const ph of r.phases) if (ph.sub_runs?.length) out.push(...sub_run_bars(ph.sub_runs.map((x) => ({ ...x, parent_phase: ph.name })), at));
+    }
+    return out;
+}
+
 const sum = (xs: Array<number | null>): number | null => { const v = xs.filter((x): x is number => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
 
 /** Total length of the union of [start, end) intervals. */
@@ -351,7 +367,9 @@ export class RunTelemetryService {
         const t0 = num(run.started_at) ?? (bars.length ? Math.min(...bars.map((b) => b.start_ms)) : null);
         const live = run.state === 'running' || run.state === 'awaiting_input';
         const t1 = num(run.completed_at) ?? (live ? now : bars.length ? Math.max(...bars.map((b) => b.end_ms ?? now)) : null);
-        const iv = (k: (b: TelemetryBarData) => boolean): Array<[number, number]> => bars.filter(k).map((b) => [b.start_ms, b.end_ms ?? now]);
+        // The run's own agent bars plus its sub-teams' (a sub-team phase's time is the work they did).
+        const all_bars = [...bars, ...sub_run_bars(sub)];
+        const iv = (k: (b: TelemetryBarData) => boolean): Array<[number, number]> => all_bars.filter(k).map((b) => [b.start_ms, b.end_ms ?? now]);
         const total = t0 !== null && t1 !== null ? Math.max(0, t1 - t0) : null;
         const covered = union_ms(iv(() => true));
         const time = {
@@ -359,7 +377,7 @@ export class RunTelemetryService {
             people_ms: union_ms(iv((b) => b.kind === 'human')),
             gates_ms: union_ms(iv((b) => b.kind === 'gate')),
             other_ms: union_ms(iv((b) => b.kind === 'shell' || b.kind === 'connector')),
-            queued_ms: total !== null && bars.length ? Math.max(0, total - covered) : 0,
+            queued_ms: total !== null && all_bars.length ? Math.max(0, total - covered) : 0,
         };
 
         // ── Models and agents.
@@ -370,7 +388,7 @@ export class RunTelemetryService {
         const usage_total = sub.reduce((acc, r) => add_usage(acc, r.usage), own_usage);
         by_model.sort((a, b) => (b.cost_usd ?? 0) - (a.cost_usd ?? 0) || b.tokens_in - a.tokens_in);
         const agents = new Map<string, TelemetryBarData[]>();
-        for (const b of bars) { const k = `${b.phase}\u0000${b.agent}`; agents.set(k, [...(agents.get(k) ?? []), b]); }
+        for (const b of all_bars) { const k = `${b.phase}\u0000${b.agent}`; agents.set(k, [...(agents.get(k) ?? []), b]); }
         const by_agent: TelemetryAgentData[] = [...agents.values()].map((g) => ({
             agent: g[0].agent, phase: g[0].phase, kind: g[0].kind, runs: g.length,
             duration_ms: g.reduce((a, b) => a + ((b.end_ms ?? now) - b.start_ms), 0),
