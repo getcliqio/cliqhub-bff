@@ -130,10 +130,10 @@ export class RealmTeamsService {
                     this._teams.get_versions({ name: slug, scope, latest_only: true }, token), null,
                     { realm_id, scope, team: slug },
                 );
-                return v?.version ?? v?.latest ?? null;
+                return v ? { version: v.version ?? v.latest ?? null, by: v.published_by ?? null, at: v.published_at ?? null } : null;
             });
             return base.map(({ r, scope, slug }, i) => {
-                const row = to_realm_team_row(r, scope, slug, latest[i]);
+                const row = to_realm_team_row(r, scope, slug, latest[i]?.version ?? null, latest[i]);
                 return { ...row, uses: uses.get(row.label) ?? [], used_by: (used_by.get(row.label) ?? []).filter((c) => c !== row.label) };
             });
         };

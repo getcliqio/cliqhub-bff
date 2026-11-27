@@ -245,11 +245,13 @@ export function build_container(deps: {
         )),
         run_detail_controller: new RunDetailController(new RunDetailService(
             control_repo,
-            // "Why it failed": the Hug a gate stopped at (Core's hugs/get_by_id).
+            // "Why it failed": the Hug a gate stopped at (Core's hugs/get_by_id; the Hug page is getHugs' now).
             async (hug_id, token) => {
                 const res = await core_reads.read('hugs.get_by_id', { hug_id }, token) as { data?: Record<string, unknown> };
                 return (res && typeof res === 'object' && 'data' in res ? res.data : res) as Record<string, unknown>;
             },
+            // "What this phase does": the run's team version, read as team.yml defines it.
+            teams_repo,
         )),
         realm_runs_controller: new RealmRunsController(new RealmRunsService(control_repo)),
         realm_teams_controller: new RealmTeamsController(new RealmTeamsService(control_repo, teams_repo)),

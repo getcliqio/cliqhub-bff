@@ -164,6 +164,9 @@ export interface TeamsGetVersionsVO {
     latest?: string | null;
     version?: string | null;
     versions?: TeamVersionVO[];
+    /** `latest_only`: when and by whom the latest version was published (Core API 8+; null before Core recorded it). */
+    published_at?: number | null;
+    published_by?: { id: string; username: string | null; display_name: string | null } | null;
 }
 
 /** Core `TeamsGetPhasesData` */

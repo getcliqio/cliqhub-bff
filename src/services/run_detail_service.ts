@@ -17,7 +17,9 @@ import type { ControlArtifactVO, ControlHugVO, ControlRealmVO, ControlRunPhaseVO
 import type { InboxSectionStatusData } from '../schemas/realm_inbox_types.js';
 import type {
     RunDetailAttemptData, RunDetailData, RunDetailGetInput, RunDetailHugRoundData, RunDetailParentData, RunDetailPhaseOutputData, RunDetailSectionKey,
+    RunPhaseDefData,
 } from '../schemas/run_detail_types.js';
+import type { TeamsRepository } from '../repositories/teams_repository.js';
 import { ApiError } from '../errors/api_error.js';
 import { read_failure, type HugReader } from './run_failure.js';
 import { to_control_realm_data, to_section_data } from '../mappers/realm_inbox_mapper.js';
@@ -32,6 +34,7 @@ import {
     to_run_detail_phase_output_data,
     to_run_detail_hug_data,
     to_run_detail_round_data,
+    to_run_phase_def,
 } from '../mappers/run_detail_mapper.js';
 import { get_logger } from '../lib/log.js';
 import { warn_rejected } from '../lib/best_effort.js';
@@ -68,7 +71,37 @@ export class RunDetailService {
      * @param _control - Core control-plane reads.
      * @param _read_hug - Hug read by id, for "why it failed" on a run that stopped at a review.
      */
-    constructor(private readonly _control: ControlRepository, private readonly _read_hug: HugReader | null = null) {}
+    constructor(
+        private readonly _control: ControlRepository,
+        private readonly _read_hug: HugReader | null = null,
+        /** Team reads for the run's phase definitions ("what this phase does"); without it none are sent. */
+        private readonly _teams: Pick<TeamsRepository, 'get_by_id' | 'get_phases'> | null = null,
+    ) {}
+
+    /**
+     * The run's team version, phase by phase, as team.yml defines it (best-effort: [] on any failure).
+     * The run's label (`@scope/name`) names the catalog team; its `team_version_id` the version.
+     */
+    private async _phase_defs(run: ControlRunVO, token: string): Promise<RunPhaseDefData[]> {
+        if (!this._teams) return [];
+        const r = run as ControlRunVO & { team_label?: string | null; team_version_id?: string | null };
+        const version_id = typeof r.team_version_id === 'string' && r.team_version_id ? r.team_version_id : undefined;
+        try {
+            let team_id: string | null = null;
+            const label = /^@?([^/\s]+)\/([^/\s]+)$/.exec(r.team_label ?? '');
+            if (label) {
+                const team = await this._teams.get_by_id({ scope: label[1], name: label[2] }, token).catch(() => null) as { id?: string } | null;
+                team_id = team?.id ?? null;
+            }
+            if (!team_id && typeof r.team_id === 'string' && /^[0-9a-f-]{36}$/i.test(r.team_id)) team_id = r.team_id;
+            if (!team_id) return [];
+            const out = await this._teams.get_phases({ team_id, ...(version_id ? { version_id } : {}) }, token);
+            return (out?.phases ?? []).map(to_run_phase_def).filter((d): d is RunPhaseDefData => Boolean(d));
+        } catch (err) {
+            log.warn('run_detail_phase_defs_failed', { run_id: run.run_id, error: err instanceof Error ? err.message : String(err) });
+            return [];
+        }
+    }
 
     /**
      * The run plus best-effort phases, labels, realm and this run's open Hugs.
@@ -90,6 +123,7 @@ export class RunDetailService {
         skip.catch(() => undefined);
 
         const parent_run_id = typeof run.parent_run_id === 'string' && run.parent_run_id ? run.parent_run_id : null;
+        const phase_defs_p = this._phase_defs(run, token);
         const [phases, labels, realm, hugs, artifacts, children, parent] = await Promise.allSettled([
             this._control.run_phases(run_id, token),
             realm_id ? this._control.runs({ realm_id, query: run_id, limit: 5 }, token) : skip,
@@ -150,6 +184,7 @@ export class RunDetailService {
             hug_rounds: hugs.status === 'fulfilled' ? numbered_rounds(hugs.value) : [],
             artifacts: artifacts.status === 'fulfilled' ? artifacts.value.map(to_run_detail_artifact_data) : [],
             phase_outputs,
+            phase_defs: await phase_defs_p,
             attempts,
             attempts_source,
             parent: to_run_detail_parent_data(run, parent.status === 'fulfilled' ? parent.value : null, {

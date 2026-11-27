@@ -93,6 +93,24 @@ describe('RunTelemetryService', () => {
         expect(d.totals.agent_runs).toBe(5);
     });
 
+    it('the time split and the agent table count the sub-team\'s work, labelled with where it ran (not "queued")', async () => {
+        const child = { run_id: 'c1', run_name: 'sleek-olive-planet', team_label: '@measureone/parser-builder', state: 'completed', parent_phase: 'review',
+            started_at: t0 + 6 * M, completed_at: t0 + 44 * M };
+        const base = make({}); const alone = await base.svc.get({ run_id: 'r1' }, 'tok');
+        const { svc } = make({
+            children: { r1: [child], c1: [] },
+            child_phases: { c1: [{ phase: 'collect-history', status: 'done', sequence: 0, started_at: t0 + 6 * M, completed_at: t0 + 30 * M }] },
+            child_spans: { c1: [span('agent.execute', 6, 30, { 'phase.name': 'collect-history', 'agent.name': 'parser', 'usage.agent_kind': 'custom', 'usage.outcome': 'success' })] },
+        });
+        const d = await svc.get({ run_id: 'r1' }, 'tok');
+        const row = d.by_agent.find((g) => g.phase === 'review › parser-builder › collect-history');
+        expect(row).toMatchObject({ agent: 'parser', runs: 1, duration_ms: 24 * M });
+        // The sub-team's 24 minutes are work now, not queued time (the run's window is the same).
+        expect(d.totals.time.working_ms).toBeGreaterThan(alone.totals.time.working_ms);
+        expect(d.totals.time.queued_ms).toBeLessThanOrEqual(alone.totals.time.queued_ms);
+        expect(d.totals.agent_runs).toBe(alone.totals.agent_runs);
+    });
+
     it('the run\'s cost and tokens include its sub-teams\' models, and never count shell bytes or connector calls as tokens', async () => {
         // As run 4cdea539: the parent's snapshot files shell bytes and Jira calls under tokens; the LLM work is all in the sub-team.
         const parent = { run: { total_cost_usd: null, total_tokens_in: 106041, total_tokens_out: 8, total_llm_calls: 0, by_model: {}, by_phase: {} }, phases: [] };
