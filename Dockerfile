@@ -4,7 +4,7 @@ ARG FRONTEND_REPO=https://github.com/getcliqio/cliqhub-frontend.git
 ARG FRONTEND_REF=main
 # Bump FRONTEND_SHA whenever SPA main must be re-cloned (Docker otherwise
 # caches the git clone layer and ships a stale SPA after frontend-only pushes).
-ARG FRONTEND_SHA=273e017c6f550fef286fdd5088bfa2d5c1553b39
+ARG FRONTEND_SHA=6ffae42f08cd85942c7c6d504f4f08ffced12282
 ARG GH_TOKEN=
 # GitHub Packages (@getcliqio/hug-frontend): the service's GITHUB_TOKEN variable (Railway passes it as this ARG; on
 # cliqhub-bff it references cliqhub-backend's). GH_TOKEN is the fallback.
