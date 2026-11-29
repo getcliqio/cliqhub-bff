@@ -121,6 +121,8 @@ export interface ControlHugVO {
     expires_at?: number | null;
     closed_at?: number | null;
     last_reminded_at?: number | null;
+    /** People its channels led to who weren't asked (not members of the realm). */
+    not_asked?: Array<{ user_id: string; name: string; via: string; reason: string }> | null;
 }
 
 /** A paged control-plane list. */

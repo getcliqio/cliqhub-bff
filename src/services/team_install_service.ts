@@ -55,8 +55,18 @@ export interface TeamInstallFailure {
     error: string;
 }
 
+/** A Hug channel name a team asks that doesn't resolve in a realm (Core's install-time check). */
+export interface HugChannelWarningData {
+    team: string;
+    phase: string;
+    name: string;
+    problem: 'unknown' | 'not_in_realm';
+    people?: string[];
+}
+
 export interface TeamInstallData {
-    installed: Array<{ realm_id: string; realm_slug: string }>;
+    /** Each realm installed, with its Hug channel warnings (names that don't resolve there; empty when all do). */
+    installed: Array<{ realm_id: string; realm_slug: string; hug_channel_warnings: HugChannelWarningData[] }>;
 }
 
 /** What the viewer holds in one org, read once per org. */
@@ -147,8 +157,9 @@ export class TeamInstallService {
         for (const c of checked) {
             const realm_slug = c.realm?.slug ?? c.realm_id;
             try {
-                await this._control_repo.add_team({ realm_id: c.realm_id, team_id: team.id, ...(input.version_id ? { version_id: input.version_id } : {}) }, token);
-                installed.push({ realm_id: c.realm_id, realm_slug });
+                const added = await this._control_repo.add_team({ realm_id: c.realm_id, team_id: team.id, ...(input.version_id ? { version_id: input.version_id } : {}) }, token);
+                const warnings = Array.isArray(added?.hug_channel_warnings) ? added.hug_channel_warnings as HugChannelWarningData[] : [];
+                installed.push({ realm_id: c.realm_id, realm_slug, hug_channel_warnings: warnings });
             } catch (err) {
                 log.warn('team_install_failed', { realm_id: c.realm_id, team_id: team.id, ...error_fields(err) });
                 if (!first_status) first_status = err instanceof ApiError ? err.status : 502;

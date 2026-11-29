@@ -60,6 +60,10 @@ export interface NotifInboxItemData {
     /** Promoted from payload for links: notification.failed → channel. */
     channel_id: string | null;
     original_event: string | null;
+    /** A Hug's item (`hug.*`): the Hug it's about, for its link (PLAN-gethugs-partner-notifications.md). */
+    hug_id: string | null;
+    /** It needs nothing more (a Hug's item: answered by its person, or the Hug ended). */
+    done: boolean;
     at: number;
 }
 

@@ -119,6 +119,8 @@ export interface RunDetailHugRoundData {
     outcome: string | null;
     created_at: number | null;
     closed_at: number | null;
+    /** People its channels led to who weren't asked — not members of the realm (a warning). */
+    not_asked: Array<{ name: string; via: string }>;
 }
 
 /** A file the run stored; downloads go through `artifacts/get_by_id` (fresh link). */

@@ -27,6 +27,8 @@ export function to_inbox_item_data(row: InAppNotificationVO, org: OrgListItemVO 
         phase: row.phase ?? null,
         channel_id: str(payload.channel_id),
         original_event: str(payload.original_event_type),
+        hug_id: row.event.startsWith('hug.') ? str(payload.hug_id) : null,
+        done: row.done_at != null,
         at: row.created_at,
     };
 }

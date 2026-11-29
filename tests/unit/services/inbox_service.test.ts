@@ -25,7 +25,10 @@ describe('inbox mapper', () => {
     it('promotes channel ids from payload and leaves account rows unowned', () => {
         const run = to_inbox_item_data(row('r', 1, { event: 'run.failed', payload: { hug_id: 'hug-9' } }) as any, A as any);
         expect(run).toMatchObject({ org_slug: 'acme', at: 1 });
-        expect(run).not.toHaveProperty('hug_id');
+        // Only a Hug's own items carry its id (for their link); `done` comes from Core's `done_at`.
+        expect(run).toMatchObject({ hug_id: null, done: false });
+        const hug = to_inbox_item_data(row('h', 1, { event: 'hug.asked', payload: { hug_id: 'hug-9' }, done_at: 5 }) as any, A as any);
+        expect(hug).toMatchObject({ hug_id: 'hug-9', done: true });
         const fail = to_inbox_item_data(row('f', 1, { event: 'notification.failed', payload: { channel_id: 'c1', original_event_type: 'run.failed' } }) as any, A as any);
         expect(fail).toMatchObject({ channel_id: 'c1', original_event: 'run.failed' });
         expect(to_inbox_item_data(row('x', 1, { realm_id: null }) as any, A as any).org_id).toBeNull();

@@ -68,7 +68,7 @@ describe('POST /v1/realms/add_team', () => {
         const res = await request(app).post('/v1/realms/add_team').set(CSRF).set('Cookie', `test_sid=${sess()}`)
             .send({ team_id: KYC, realm_ids: ['r1', 'r2'] });
         expect(res.status, JSON.stringify(res.body)).toBe(200);
-        expect(res.body.data).toEqual({ installed: [{ realm_id: 'r1', realm_slug: 'prod' }, { realm_id: 'r2', realm_slug: 'staging' }] });
+        expect(res.body.data).toEqual({ installed: [{ realm_id: 'r1', realm_slug: 'prod', hug_channel_warnings: [] }, { realm_id: 'r2', realm_slug: 'staging', hug_channel_warnings: [] }] });
         expect(calls.filter((c) => c.path === '/v1/realms/add_team').map((c) => c.body)).toEqual([
             { realm_id: 'r1', team_id: KYC }, { realm_id: 'r2', team_id: KYC },
         ]);
@@ -92,7 +92,7 @@ describe('POST /v1/realms/add_team', () => {
         expect(res.status).toBe(403);
         expect(res.body.error.code).toBe('install_incomplete');
         expect(res.body.error.message).toContain('Installation was not successful on staging');
-        expect(res.body.error.details.installed).toEqual([{ realm_id: 'r1', realm_slug: 'prod' }]);
+        expect(res.body.error.details.installed).toEqual([{ realm_id: 'r1', realm_slug: 'prod', hug_channel_warnings: [] }]);
     });
 
     it('realm_ids needs a signed-in user; a bare token is 401', async () => {

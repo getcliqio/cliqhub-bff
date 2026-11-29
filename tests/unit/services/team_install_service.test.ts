@@ -70,10 +70,17 @@ const viewer = { user_id: 'u1', site_admin: false };
 const caught = async (p: Promise<unknown>) => { try { await p; } catch (e) { return e as ApiError; } throw new Error('expected a throw'); };
 
 describe('TeamInstallService.install', () => {
+    it('passes on each realm’s Hug channel warnings from Core (names that don’t resolve there)', async () => {
+        const warning = { team: '@acme/kyc', phase: 'review', name: 'devops', problem: 'unknown' };
+        const { svc } = setup({ add_team: async (id) => ({ ok: true, hug_channel_warnings: id === 'r1' ? [warning] : [] }) });
+        const res = await svc.install({ team_id: KYC, realm_ids: ['r1', 'r2'] }, 'tok', viewer);
+        expect(res.installed.map((i) => i.hug_channel_warnings)).toEqual([[warning], []]);
+    });
+
     it('all realms pass: installs into each, one Core call per realm, in order', async () => {
         const { svc, control } = setup();
         const res = await svc.install({ team_id: KYC, realm_ids: ['r1', 'r2'] }, 'tok', viewer);
-        expect(res.installed).toEqual([{ realm_id: 'r1', realm_slug: 'prod' }, { realm_id: 'r2', realm_slug: 'staging' }]);
+        expect(res.installed).toEqual([{ realm_id: 'r1', realm_slug: 'prod', hug_channel_warnings: [] }, { realm_id: 'r2', realm_slug: 'staging', hug_channel_warnings: [] }]);
         expect(control.add_team.mock.calls.map((c) => c[0])).toEqual([
             { realm_id: 'r1', team_id: KYC }, { realm_id: 'r2', team_id: KYC },
         ]);
@@ -137,7 +144,7 @@ describe('TeamInstallService.install', () => {
         expect(err).toMatchObject({ code: 'install_incomplete', status: 409 });
         expect(err.message).toBe('Installed in prod and sandbox. Installation was not successful on staging — staging: Realm is archived');
         expect(err.details).toEqual({
-            installed: [{ realm_id: 'r1', realm_slug: 'prod' }, { realm_id: 'r3', realm_slug: 'sandbox' }],
+            installed: [{ realm_id: 'r1', realm_slug: 'prod', hug_channel_warnings: [] }, { realm_id: 'r3', realm_slug: 'sandbox', hug_channel_warnings: [] }],
             failed: [{ realm_id: 'r2', realm_slug: 'staging', code: 'forbidden', error: 'Realm is archived' }],
         });
     });

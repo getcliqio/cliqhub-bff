@@ -63,6 +63,8 @@ export interface InAppNotificationVO {
     severity: string | null;
     payload?: Record<string, unknown> | null;
     created_at: number;
+    /** When it stopped needing anything (a Hug's item: its person answered, or the Hug ended). */
+    done_at?: number | null;
 }
 
 /** A page of in-app notifications (`notifications/get`). */

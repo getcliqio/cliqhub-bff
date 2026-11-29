@@ -289,6 +289,7 @@ export function to_run_detail_round_data(h: ControlHugVO): RunDetailHugRoundData
         outcome: h.outcome ?? null,
         created_at: num_or_null(h.created_at),
         closed_at: num_or_null(h.closed_at),
+        not_asked: (h.not_asked ?? []).map((n) => ({ name: n.name, via: n.via })),
     };
 }
 
