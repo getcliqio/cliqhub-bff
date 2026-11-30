@@ -17,7 +17,7 @@ function mocks() {
                 rule('realm-hug', 'hug.expired', { realm_id: 'r1', org_id: null, channel_id: 'c2' }),
             ]),
             org_channels: vi.fn().mockResolvedValue([
-                { id: 'c1', name: '#eng', realm_id: null, org_id: 'o1', user_id: null, destinations: [{ type: 'slack', webhook_url: 'https://h/x/1234' }], enabled: 1, rule_count: 1 },
+                { id: 'c1', name: '#eng', realm_id: null, org_id: 'o1', user_id: null, destinations: [{ type: 'slack_channel', channel_id: 'C1ENG', name: 'eng' }], enabled: 1, rule_count: 1 },
                 { id: 'c9', name: 'Mine', realm_id: null, org_id: 'o1', user_id: 'u1', destinations: [{ type: 'email', address: 'me@a.com' }], enabled: 0, rule_count: 0 },
             ]),
             realm_channels: vi.fn().mockResolvedValue([{ id: 'c2', name: '#prod-oncall', realm_id: 'r1', org_id: null, user_id: null, destinations: [{ type: 'cliqhub' }], enabled: 1, rule_count: 2 }]),
@@ -42,7 +42,7 @@ describe('NotificationCenterService.get', () => {
         expect(dto.rules.find((r) => r.id === 'realm-run')!.replaces).toEqual([]);
         expect(dto.rules.find((r) => r.id === 'realm-hug')!.scope).toEqual({ kind: 'realm', org_id: 'o1', org_slug: 'acme', realm_id: 'r1', realm_slug: 'prod' });
         expect(dto.channels.map((c) => [c.name, c.owner.kind, c.enabled])).toEqual([['#eng', 'org', true], ['#prod-oncall', 'realm', true], ['Mine', 'personal', false]]);
-        expect(dto.channels[0].destinations[0].label).toBe('Slack webhook ••••1234');
+        expect(dto.channels[0].destinations[0].label).toBe('Slack · #eng');
         expect(dto.event_types).toHaveLength(3);
         expect(dto.partial).toBe(false);
         for (const fn of Object.values(m.control)) for (const c of (fn as any).mock.calls) expect(c.at(-1)).toBe('tok');
@@ -422,8 +422,8 @@ describe('NotificationCenterService.change_destinations', () => {
     it('adding sends Core the full list (unmasked from Core) plus the new one; returns it masked', async () => {
         const out = await svc.change_destinations({ id: 'c1', org_id: 'o1', add_destinations: [{ type: 'email', address: 'ops@a.com' }] }, 'tok');
         expect(m.control.org_channels).toHaveBeenCalledWith('o1', 'tok');
-        expect(set).toHaveBeenCalledWith('c1', [{ type: 'slack', webhook_url: 'https://h/x/1234' }, { type: 'email', address: 'ops@a.com' }], 'tok');
-        expect(out.destinations.map((d) => d.type)).toEqual(['slack', 'email']);
+        expect(set).toHaveBeenCalledWith('c1', [{ type: 'slack_channel', channel_id: 'C1ENG', name: 'eng' }, { type: 'email', address: 'ops@a.com' }], 'tok');
+        expect(out.destinations.map((d) => d.type)).toEqual(['slack_channel', 'email']);
         expect(JSON.stringify(out)).not.toContain('https://h/x');
     });
 
@@ -435,17 +435,21 @@ describe('NotificationCenterService.change_destinations', () => {
 
     it('no org or realm: the caller\'s own personal channel (read with mine)', async () => {
         (m.control as any).my_channels = vi.fn().mockResolvedValue([{ id: 'me', name: 'ana', realm_id: null, org_id: null, user_id: 'u1', destinations: [{ type: 'cliqhub' }, { type: 'email', account: true }], enabled: 1 }]);
-        await svc.change_destinations({ id: 'me', add_destinations: [{ type: 'slack', webhook_url: 'https://hooks.slack.com/services/T/B/me' }] }, 'tok');
+        await svc.change_destinations({ id: 'me', add_destinations: [{ type: 'webhook', url: 'https://hooks.example.test/me' }] }, 'tok');
         expect((m.control as any).my_channels).toHaveBeenCalledWith('tok');
-        expect(set).toHaveBeenCalledWith('me', [{ type: 'cliqhub' }, { type: 'email', account: true }, { type: 'slack', webhook_url: 'https://hooks.slack.com/services/T/B/me' }], 'tok');
+        expect(set).toHaveBeenCalledWith('me', [{ type: 'cliqhub' }, { type: 'email', account: true }, { type: 'webhook', url: 'https://hooks.example.test/me' }], 'tok');
+        // Slack DMs are your own: refused on a shared channel.
+        await expect(svc.change_destinations({ id: 'c1', org_id: 'o1', add_destinations: [{ type: 'slack_dm', org_id: 'o1' }] }, 'tok')).rejects.toMatchObject({ status: 422 });
+        // A Slack channel belongs on a shared channel, not your own (PLAN-cliqhub-slack-app.md).
+        await expect(svc.change_destinations({ id: 'me', add_destinations: [{ type: 'slack_channel', channel_id: 'C1ENG', name: 'eng' }] }, 'tok')).rejects.toMatchObject({ status: 422 });
     });
 
     it('adds several at once — channels and people by name — and skips one already there', async () => {
         await svc.change_destinations({ id: 'c1', org_id: 'o1', add_destinations: [
             { type: 'channel_ref', name: 'oncall' }, { type: 'channel_ref', name: 'elan' },
-            { type: 'slack', webhook_url: 'https://h/x/1234' }, { type: 'channel_ref', name: 'oncall' },
+            { type: 'slack_channel', channel_id: 'C1ENG', name: 'eng' }, { type: 'channel_ref', name: 'oncall' },
         ] }, 'tok');
-        expect(set).toHaveBeenCalledWith('c1', [{ type: 'slack', webhook_url: 'https://h/x/1234' }, { type: 'channel_ref', name: 'oncall' }, { type: 'channel_ref', name: 'elan' }], 'tok');
+        expect(set).toHaveBeenCalledWith('c1', [{ type: 'slack_channel', channel_id: 'C1ENG', name: 'eng' }, { type: 'channel_ref', name: 'oncall' }, { type: 'channel_ref', name: 'elan' }], 'tok');
     });
 
     it('your own channel can\'t send on to channels or people (422)', async () => {
@@ -455,7 +459,7 @@ describe('NotificationCenterService.change_destinations', () => {
     });
 
     it('refuses: the last destination (422), a changed list (409), a channel not in that org or realm (404)', async () => {
-        await expect(svc.change_destinations({ id: 'c1', org_id: 'o1', remove_destination: { index: 0, type: 'slack' } }, 'tok')).rejects.toMatchObject({ status: 422 });
+        await expect(svc.change_destinations({ id: 'c1', org_id: 'o1', remove_destination: { index: 0, type: 'slack_channel' } }, 'tok')).rejects.toMatchObject({ status: 422 });
         await expect(svc.change_destinations({ id: 'c1', org_id: 'o1', remove_destination: { index: 0, type: 'email' } }, 'tok')).rejects.toMatchObject({ status: 409 });
         await expect(svc.change_destinations({ id: 'c2', org_id: 'o1', add_destinations: [{ type: 'cliqhub' }] }, 'tok')).rejects.toMatchObject({ status: 404 });
         expect(set).not.toHaveBeenCalled();

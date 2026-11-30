@@ -69,11 +69,6 @@ export function sort_rules(rules: NotifRuleData[]): NotifRuleData[] {
         || (a.scope.realm_slug ?? '').localeCompare(b.scope.realm_slug ?? ''));
 }
 
-/** `••••` plus the last `keep` characters (all dots when too short to show any). */
-function mask(v: string, keep = 4): string {
-    return v.length <= keep ? '••••' : `••••${v.slice(-keep)}`;
-}
-
 /** Host of a destination URL, for labels. */
 function host_of(url: unknown): string {
     try {
@@ -87,7 +82,8 @@ function host_of(url: unknown): string {
 /** Short, secret-free description of a destination. */
 export function destination_label(d: NotifDestinationVO): string {
     switch (d.type) {
-        case 'slack': return `Slack webhook ${mask(String(d.webhook_url ?? ''))}`;
+        case 'slack_channel': return `Slack · #${String(d.name ?? d.channel_id ?? '')}`;
+        case 'slack_dm': return `Slack DMs · @${String(d.name ?? d.user_id ?? 'you')}`;
         case 'email': return d.members === true ? "Email · each member's own address" : d.account === true ? 'Account email' : String(d.address ?? d.to ?? 'email');
         case 'webhook': return `Webhook · ${host_of(d.url)}`;
         case 'http': return `${String(d.method ?? 'POST')} · ${host_of(d.url)}`;

@@ -442,6 +442,13 @@ export class NotificationCenterService {
             if (!input.org_id && !input.realm_id && input.add_destinations.some((d) => d.type === 'channel_ref')) {
                 throw ApiError.invalid_params('Your own channel reaches you — it can\'t send on to other channels or people.');
             }
+            // A Slack channel belongs on a shared channel (PLAN-cliqhub-slack-app.md); your own Slack is your DMs.
+            if (!input.org_id && !input.realm_id && input.add_destinations.some((d) => d.type === 'slack_channel')) {
+                throw ApiError.invalid_params('Your own channel reaches you — add a Slack channel to a shared channel instead.');
+            }
+            if ((input.org_id || input.realm_id) && input.add_destinations.some((d) => d.type === 'slack_dm')) {
+                throw ApiError.invalid_params('Slack DMs are a person’s own — each person adds them in their own Notifications.');
+            }
             const key = (d: NotifDestinationVO) => JSON.stringify(Object.entries(d).sort(([a], [b]) => a.localeCompare(b)));
             const have = new Set(list.map(key));
             for (const d of input.add_destinations as NotifDestinationVO[]) {

@@ -25,7 +25,7 @@ export interface NotifRuleVO {
     updated_at?: number;
 }
 
-/** One channel destination as Core stores it; extra keys depend on `type` (webhook_url, address, url, …). */
+/** One channel destination as Core stores it; extra keys depend on `type` (channel_id, address, url, …). */
 export interface NotifDestinationVO {
     type: string;
     [key: string]: unknown;

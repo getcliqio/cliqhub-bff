@@ -84,7 +84,7 @@ export const NotifChannelDestinationsInput = z.object({
     realm_id: RealmIdField.optional()
         .describe('The realm the channel belongs to (a realm channel); neither org_id nor realm_id = your own personal channel'),
     add_destinations: z.array(z.object({
-        type: z.enum(['cliqhub', 'email', 'slack', 'webhook', 'channel_ref']),
+        type: z.enum(['cliqhub', 'email', 'slack_channel', 'slack_dm', 'webhook', 'channel_ref']),
     }).passthrough()).min(1).max(50).optional()
         .describe('Destinations to add, in Core\'s shape (Core checks their fields); `channel_ref {name}` = a channel or a person by name. One already there is skipped'),
     remove_destination: z.object({

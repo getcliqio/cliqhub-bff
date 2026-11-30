@@ -24,7 +24,8 @@ describe('notification_rules', () => {
         expect(resolve_event('phase.failed', rules)).toEqual({ winners: [], replaced: [] });
     });
     it('labels destinations without leaking secrets', () => {
-        expect(destination_label({ type: 'slack', webhook_url: 'https://hooks.slack.com/services/T/B/abcd1234' })).toBe('Slack webhook ••••1234');
+        expect(destination_label({ type: 'slack_channel', channel_id: 'C1ENG', name: 'eng' })).toBe('Slack · #eng');
+        expect(destination_label({ type: 'slack_dm', org_id: 'o1', user_id: 'U1', name: 'Elan' })).toBe('Slack DMs · @Elan');
         expect(destination_label({ type: 'email', address: 'ops@acme.com' })).toBe('ops@acme.com');
         expect(destination_label({ type: 'email', members: true })).toBe("Email · each member's own address");
         // A personal channel's email goes to the owner's account address (no fixed address).

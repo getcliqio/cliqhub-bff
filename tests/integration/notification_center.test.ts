@@ -171,7 +171,7 @@ describe('notification center routes', () => {
     it('channel update with add_destinations: the BFF reads the full list from Core and sends it back whole', async () => {
         const sid = sess();
         const calls = stub_core({
-            '/v1/notification_channels/get': ok([{ id: 'c1', name: '#eng', realm_id: null, org_id: ORG, user_id: null, destinations: [{ type: 'slack', webhook_url: 'https://hooks.slack.com/services/T0/B0/secret1' }], enabled: 1 }]),
+            '/v1/notification_channels/get': ok([{ id: 'c1', name: '#eng', realm_id: null, org_id: ORG, user_id: null, destinations: [{ type: 'slack_channel', channel_id: 'C1ENG', name: 'eng' }], enabled: 1 }]),
             '/v1/notification_channels/update': (call) => ok({ id: 'c1', destinations: call.body.destinations }),
         });
 
@@ -180,9 +180,9 @@ describe('notification center routes', () => {
 
         expect(res.status).toBe(200);
         expect(calls.find((c) => c.path === '/v1/notification_channels/update')!.body).toEqual({
-            id: 'c1', destinations: [{ type: 'slack', webhook_url: 'https://hooks.slack.com/services/T0/B0/secret1' }, { type: 'email', address: 'ops@acme.com' }],
+            id: 'c1', destinations: [{ type: 'slack_channel', channel_id: 'C1ENG', name: 'eng' }, { type: 'email', address: 'ops@acme.com' }],
         });
-        expect(res.body.data.destinations.map((d: { type: string }) => d.type)).toEqual(['slack', 'email']);
+        expect(res.body.data.destinations.map((d: { type: string }) => d.type)).toEqual(['slack_channel', 'email']);
         expect(JSON.stringify(res.body)).not.toContain('secret1');
     });
 

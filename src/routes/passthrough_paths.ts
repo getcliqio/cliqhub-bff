@@ -118,6 +118,8 @@ export const PASSTHROUGH_PATHS: Readonly<Record<string, Extract<RouteAuth, 'toke
     '/v1/slack/start_install': 'token',
     '/v1/slack/complete_install': 'token',
     '/v1/slack/remove_install': 'token',
+    '/v1/slack/get_channels': 'token',
+    '/v1/slack/get_people': 'token',
 
     // ── Notifications: channels, rules, in-app ────────────────────────────
     '/v1/notification_channels/get': 'token',
