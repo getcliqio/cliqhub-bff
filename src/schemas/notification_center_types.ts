@@ -152,6 +152,8 @@ export interface NotifChannelData {
     locked: boolean;
     /** Why the channel is locked; null when it isn't. */
     lock_reason: string | null;
+    /** What the channel is for, in a line; null when none was given. */
+    description: string | null;
     /** Whether a Hug can ask it (no external destinations — PLAN-gethugs-partner-notifications.md §R), and why not. */
     huggable: { ok: boolean; reason: string | null };
     /** The installed teams whose Hugs ask it (`@acme/kyc · review`, in which realm). */

@@ -45,6 +45,8 @@ export interface NotifChannelVO {
     /** A locked channel cannot be changed or removed (409 `locked`). */
     locked: boolean;
     lock_reason: string | null;
+    /** What the channel is for, in a line (optional). */
+    description?: string | null;
     rule_count?: number;
     /** Whether a Hug can ask it: no external destinations (PLAN-gethugs-partner-notifications.md §R); and why not. */
     huggable?: { ok: boolean; reason?: string };

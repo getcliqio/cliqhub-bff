@@ -37,6 +37,7 @@ export function to_notif_channel_data(c: NotifChannelVO, org: OrgRef, realm: Not
         system_key: c.system_key ?? null,
         locked: c.locked === true,
         lock_reason: c.lock_reason ?? null,
+        description: c.description ?? null,
         huggable: { ok: c.huggable?.ok !== false, reason: c.huggable?.reason ?? null },
         used_for_hugs: c.used_for_hugs ?? [],
     };
