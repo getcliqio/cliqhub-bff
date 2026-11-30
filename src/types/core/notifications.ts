@@ -46,6 +46,12 @@ export interface NotifChannelVO {
     locked: boolean;
     lock_reason: string | null;
     rule_count?: number;
+    /** Whether a Hug can ask it: no external destinations (PLAN-gethugs-partner-notifications.md §R); and why not. */
+    huggable?: { ok: boolean; reason?: string };
+    /** The installed teams whose Hugs ask it: realm, team, phase. */
+    used_for_hugs?: Array<{ realm: string; team: string; phase: string }>;
+    /** On an update: what the change does to Hugs (adding external destinations makes it not huggable). */
+    hug_warnings?: string[];
 }
 
 /** In-app inbox row from Core `POST /v1/notifications/get` (per org). */

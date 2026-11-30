@@ -152,6 +152,10 @@ export interface NotifChannelData {
     locked: boolean;
     /** Why the channel is locked; null when it isn't. */
     lock_reason: string | null;
+    /** Whether a Hug can ask it (no external destinations — PLAN-gethugs-partner-notifications.md §R), and why not. */
+    huggable: { ok: boolean; reason: string | null };
+    /** The installed teams whose Hugs ask it (`@acme/kyc · review`, in which realm). */
+    used_for_hugs: Array<{ realm: string; team: string; phase: string }>;
 }
 
 /** A notification rule: event selector → channel at a scope. */
@@ -337,6 +341,8 @@ export interface NotifSetRuleFailureData {
 export interface NotifChannelDestinationsData {
     id: string;
     destinations: NotifDestinationData[];
+    /** What the change does to Hugs: adding external destinations makes the channel not huggable (and who asks it). */
+    hug_warnings: string[];
 }
 
 export interface NotifSetRulesData {

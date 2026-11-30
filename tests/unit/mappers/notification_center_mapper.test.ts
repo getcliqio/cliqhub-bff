@@ -21,7 +21,11 @@ describe('notification_center_mapper', () => {
             id: 'c', name: 'n', enabled: true, rule_count: 0, system_key: null, locked: false, lock_reason: null,
             owner: { kind: 'realm', org_id: 'o1', org_slug: 'acme', realm_id: 'r1', realm_slug: 'prod', user_id: null },
             destinations: [{ type: 'slack_channel', label: 'Slack · #eng' }],
+            // Core says whether a Hug can ask it; an older Core that doesn't: huggable, asked by no one.
+            huggable: { ok: true, reason: null }, used_for_hugs: [],
         });
+        const used = to_notif_channel_data({ ...base, realm_id: 'r1', user_id: null, huggable: { ok: false, reason: 'Has external destinations' }, used_for_hugs: [{ realm: 'prod', team: '@acme/kyc', phase: 'review' }] }, ORG, REALM);
+        expect(used).toMatchObject({ huggable: { ok: false, reason: 'Has external destinations' }, used_for_hugs: [{ realm: 'prod', team: '@acme/kyc', phase: 'review' }] });
     });
 
     it('rule scope: a realm rule, or org-wide without a realm', () => {

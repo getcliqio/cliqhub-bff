@@ -467,6 +467,6 @@ export class NotificationCenterService {
             id: channel.id, change: input.add_destinations ? 'add' : 'remove',
             types: input.add_destinations?.map((d) => d.type) ?? [input.remove_destination!.type], count: list.length,
         });
-        return { id: channel.id, destinations: (saved?.destinations ?? list).map((d) => ({ type: d.type, label: destination_label(d) })) };
+        return { id: channel.id, destinations: (saved?.destinations ?? list).map((d) => ({ type: d.type, label: destination_label(d) })), hug_warnings: saved?.hug_warnings ?? [] };
     }
 }
