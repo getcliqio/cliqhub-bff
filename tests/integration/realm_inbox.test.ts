@@ -121,7 +121,7 @@ describe('BFF realm composition routes', () => {
         expect(res.body.data.hugs.map((h: any) => h.id)).toEqual(['hug-1']);
         // The run's own Hugs (hugs/get { run_id }), every round — not the realm's open Hugs filtered here.
         expect(core.mock.calls.filter((c) => c[0] === '/v1/hugs/get').map((c) => c[1])).toEqual([{ run_id: 'r1', limit: 100 }]);
-        expect(res.body.data.hug_rounds).toEqual([{ id: 'hug-1', title: 'Approve', phase: null, round: 1, status: 'open', outcome: null, created_at: 3, closed_at: null }]);
+        expect(res.body.data.hug_rounds).toEqual([{ id: 'hug-1', title: 'Approve', phase: null, round: 1, status: 'open', outcome: null, created_at: 3, closed_at: null, not_asked: [] }]);
         expect(res.body.data.artifacts).toEqual([{ artifact_id: 'a1', source: 'file', kind: 'file', content_preview: null, phase: 'plan', name: 'plan.md', description: null, mime_type: 'text/markdown', size_bytes: 12, created_at: 4 }]);
         expect(res.body.data.sections.artifacts.status).toBe('ok');
         expect(res.body.data.attempts).toEqual([{ n: 1, started_at: 1, from_phase: null, ended_at: null, state: 'running', failed_phase: null, error: null, resumed_by: null }]);
