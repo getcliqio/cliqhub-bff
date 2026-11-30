@@ -113,6 +113,12 @@ export const PASSTHROUGH_PATHS: Readonly<Record<string, Extract<RouteAuth, 'toke
     // A link that signs the person in to getHugs (PLAN-gethugs-step7-sign-in.md); never while acting as someone.
     '/v1/hugs/create_sign_in_link': 'token',
 
+    // ── CliqHub's Slack app (PLAN-cliqhub-slack-app.md): connecting an org's Slack ──
+    '/v1/slack/get_install': 'token',
+    '/v1/slack/start_install': 'token',
+    '/v1/slack/complete_install': 'token',
+    '/v1/slack/remove_install': 'token',
+
     // ── Notifications: channels, rules, in-app ────────────────────────────
     '/v1/notification_channels/get': 'token',
     '/v1/notification_channels/create': 'token',
