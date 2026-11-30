@@ -10,8 +10,9 @@
  *   POST /v1/invitations/get_by_token  — what an invite link grants (public)
  *   POST /v1/invitations/accept        — accept or decline (public); accepting signs the person in
  *
- * No response ever carries the invite token; `invite_url` is set only when
- * the email could not be sent.
+ * No response carries the invite token itself. The accept link (`invite_url`) goes
+ * only to the people allowed to send it: whoever invites (invitations/create, every
+ * time) and the admins who manage a target's invites (pending invites in the lists).
  */
 
 import { z } from 'zod';
@@ -142,7 +143,7 @@ export interface InvitationsCreateData {
     /** A pending invite to the same target existed: same link, new expiry. */
     resent: boolean;
     email_sent: boolean;
-    /** The accept link, only when the email could not be sent. */
+    /** The accept link, to share yourself (whether or not the email went out; null when Core can't rebuild it). */
     invite_url: string | null;
 }
 
@@ -167,6 +168,8 @@ export interface InvitationListItemData {
     expires_at: string;
     deliveries: InviteDeliveryData[];
     created_at: string;
+    /** A pending invite's accept link, to copy and share (null once it is no longer pending). */
+    invite_url: string | null;
 }
 
 /** `invitations/get` — one page of invites. */
@@ -208,6 +211,8 @@ export interface InvitationsGetByTokenData {
     /** False → the page shows the sign-up form. */
     account_exists: boolean;
     expires_at: string;
+    /** A closed invite (revoked, expired) whose person has a newer open invite: the page points to that email. */
+    newer_invite_pending: boolean;
 }
 
 /** An accepted invite: who joined what, with which membership. */

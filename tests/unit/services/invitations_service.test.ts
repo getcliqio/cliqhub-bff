@@ -19,6 +19,7 @@ const ITEM = {
     inviter: { id: USER_ID, display_name: 'Sapan' }, send_count: 2, last_sent_at: '2026-10-03T00:00:00Z',
     expires_at: '2026-10-16T10:20:00Z', created_at: '2026-10-02T10:20:00Z',
     deliveries: [{ kind: 'sent', sent_at: '2026-10-02T10:20:00Z', email_sent: true, provider_message_id: '<m1@relay>' }],
+    invite_url: 'https://cliqhub.io/invite/tok-1',
 };
 
 describe('InvitationsService', () => {
@@ -168,7 +169,7 @@ describe('InvitationsService', () => {
                 invite_id: INVITE_ID, kind: 'org', status: 'pending',
                 org: { slug: 'measureone', display_name: 'MeasureOne' }, realm: null, role: 'member',
                 inviter: { display_name: 'Sapan' }, invitee_email: 'priya@example.test', account_exists: false,
-                expires_at: '2026-10-16T10:20:00Z',
+                expires_at: '2026-10-16T10:20:00Z', newer_invite_pending: false,
             };
             mock_repo.get_by_token.mockResolvedValue(vo);
             const data = await service.get_by_token({ token: 'invite-token' });

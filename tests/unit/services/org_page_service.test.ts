@@ -18,6 +18,7 @@ const INVITE = {
     inviter: { id: 'u1', display_name: 'Alice' }, send_count: 2, last_sent_at: '2026-10-03', expires_at: '2026-10-16',
     deliveries: [{ kind: 'sent', sent_at: '2026-10-02', email_sent: true, provider_message_id: '<m@relay>' }],
     created_at: '2026-10-02',
+    invite_url: 'https://cliqhub.io/invite/tok-i1',
 };
 
 describe('OrgPageService', () => {

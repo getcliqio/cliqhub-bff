@@ -20,7 +20,7 @@ export function to_realm_settings_member_data(m: ControlRealmMemberVO, is_you: b
 
 /** Pending invite row. */
 export function to_realm_settings_invite_data(i: InvitationListItemVO): RealmSettingsInviteData {
-    return { invite_id: i.invite_id, email: i.email, role: i.role, expires_at: i.expires_at ?? null };
+    return { invite_id: i.invite_id, email: i.email, role: i.role, expires_at: i.expires_at ?? null, invite_url: i.invite_url ?? null };
 }
 
 /** Realm access-token row (metadata only, never the secret). */

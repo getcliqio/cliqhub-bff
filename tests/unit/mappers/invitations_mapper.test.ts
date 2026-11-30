@@ -103,9 +103,12 @@ describe('to_invitations_get_by_token_data', () => {
             invite_id: 'i', kind: 'realm' as const, status: 'revoked' as const,
             org: { slug: 'acme', display_name: 'Acme' }, realm: { slug: 'prod', display_name: 'Prod' },
             role: 'operator', inviter: { display_name: 'Sapan' }, invitee_email: 'p@example.test',
-            account_exists: true, expires_at: 'x',
+            account_exists: true, expires_at: 'x', newer_invite_pending: true,
         };
         expect(to_invitations_get_by_token_data(vo)).toEqual(vo);
+        // An older Core (before API 9) sends no newer_invite_pending: false.
+        const { newer_invite_pending: _n, ...older } = vo;
+        expect(to_invitations_get_by_token_data(older).newer_invite_pending).toBe(false);
     });
 });
 
