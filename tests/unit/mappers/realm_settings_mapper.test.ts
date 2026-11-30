@@ -18,6 +18,11 @@ describe('realm settings mapper', () => {
         expect(to_realm_settings_invite_data({
             invite_id: 'i1', email: 'new@x.com', role: 'operator', kind: 'realm', status: 'pending', inviter: null,
             send_count: 1, last_sent_at: null, expires_at: '2026-10-10', created_at: '2026-10-01',
-        })).toEqual({ invite_id: 'i1', email: 'new@x.com', role: 'operator', expires_at: '2026-10-10' });
+        })).toEqual({ invite_id: 'i1', email: 'new@x.com', role: 'operator', expires_at: '2026-10-10', invite_url: null });
+        // Core API 9: a pending invite carries its link to copy.
+        expect(to_realm_settings_invite_data({
+            invite_id: 'i1', email: 'new@x.com', role: 'operator', kind: 'realm', status: 'pending', inviter: null,
+            send_count: 1, last_sent_at: null, expires_at: '2026-10-10', created_at: '2026-10-01', invite_url: 'https://cliqhub.io/invite/t',
+        }).invite_url).toBe('https://cliqhub.io/invite/t');
     });
 });

@@ -42,6 +42,8 @@ export interface InvitationListItemVO {
     expires_at: string;
     deliveries?: InviteDeliveryVO[];
     created_at: string;
+    /** A pending invite's accept link, for the admins who manage it (Core API 9; absent before). */
+    invite_url?: string | null;
 }
 
 /** `invitations/get` — one page of invites. */
@@ -81,6 +83,8 @@ export interface InvitationsGetByTokenVO {
     invitee_email: string;
     account_exists: boolean;
     expires_at: string;
+    /** A closed invite whose person has a newer open one to the same org / realm (Core API 9; absent before). */
+    newer_invite_pending?: boolean;
 }
 
 /**

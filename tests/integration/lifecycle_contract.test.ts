@@ -118,6 +118,7 @@ describe('Org / user lifecycle contract (Core stubbed at fetch)', () => {
             inviter: { id: USER_ID, display_name: 'Root' }, send_count: 1, last_sent_at: '2026-10-02T10:12:00Z',
             expires_at: '2026-10-16T10:12:00Z', created_at: '2026-10-02T10:12:00Z',
             deliveries: [{ kind: 'sent', sent_at: '2026-10-02T10:12:00Z', email_sent: true, provider_message_id: '<x@relay.example.test>' }],
+            invite_url: 'https://cliqhub.example.test/invite/tok-x',
         };
         const calls = stub_core({
             '/v1/orgs/get_by_id': ok(ORG_DETAIL),

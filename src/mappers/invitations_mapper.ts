@@ -12,7 +12,7 @@ import type { CreatedSession } from '../services/session_service.js';
 import type { AcceptOutcome } from '../services/invitations_service.js';
 import { to_cli_login_data } from './session_mapper.js';
 
-/** `invitations/create` → the pending invite (`invite_url` only when no email went out). */
+/** `invitations/create` → the pending invite, with its accept link to share. */
 export function to_invitations_create_data(vo: InvitationsCreateVO): InvitationsCreateData {
     return {
         invite_id: vo.invite_id,
@@ -45,6 +45,7 @@ export function to_invitation_list_item_data(vo: InvitationListItemVO): Invitati
             provider_message_id: d.provider_message_id ?? null,
         })),
         created_at: vo.created_at,
+        invite_url: vo.invite_url ?? null,
     };
 }
 
@@ -91,6 +92,7 @@ export function to_invitations_get_by_token_data(vo: InvitationsGetByTokenVO): I
         invitee_email: vo.invitee_email,
         account_exists: vo.account_exists,
         expires_at: vo.expires_at,
+        newer_invite_pending: vo.newer_invite_pending ?? false,
     };
 }
 
