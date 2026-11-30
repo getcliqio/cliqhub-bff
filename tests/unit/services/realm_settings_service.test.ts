@@ -26,7 +26,7 @@ describe('RealmSettingsService', () => {
         expect(dto.members.map((x) => [x.username, x.is_you])).toEqual([['sapan', true], ['lena', false]]);
         expect(dto.you).toEqual({ role: 'admin', is_admin: true });
         expect(dto.tokens).toEqual([{ id: '7', name: 'ci', created_at: '2026-01-01', last_used_at: null }]);
-        expect(dto.invites[0]).toEqual({ invite_id: 'i1', email: 'new@x.com', role: 'operator', expires_at: '2026-10-10' });
+        expect(dto.invites[0]).toEqual({ invite_id: 'i1', email: 'new@x.com', role: 'operator', expires_at: '2026-10-10', invite_url: null });
         expect(dto.partial).toBe(false);
     });
 

@@ -22,6 +22,7 @@ const ITEM = {
         { kind: 'sent', sent_at: '2026-10-02T10:20:00Z', email_sent: true, provider_message_id: '<a@relay.example.test>' },
         { kind: 'sent', sent_at: '2026-10-03T10:20:00Z', email_sent: true, provider_message_id: '<b@relay.example.test>' },
     ],
+    invite_url: 'https://cliqhub.example.test/invite/tok-1',
 };
 
 describe('Invitations integration (Core stubbed at fetch)', () => {
@@ -181,7 +182,7 @@ describe('Invitations integration (Core stubbed at fetch)', () => {
             invite_id: INVITE_ID, kind: 'owner', status: 'expired',
             org: { slug: 'measureone', display_name: 'MeasureOne' }, realm: null, role: 'owner',
             inviter: { display_name: 'Sapan' }, invitee_email: 'priya@example.test', account_exists: false,
-            expires_at: '2026-10-16T10:12:00Z',
+            expires_at: '2026-10-16T10:12:00Z', newer_invite_pending: false,
         };
 
         it('works signed out and maps the preview (an expired invite is 200 with its status)', async () => {

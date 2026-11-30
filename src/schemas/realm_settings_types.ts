@@ -46,6 +46,8 @@ export interface RealmSettingsInviteData {
     email: string;
     role: string;
     expires_at: string | null;
+    /** The accept link, to copy and share (null when Core doesn't send it). */
+    invite_url: string | null;
 }
 
 /** One realm access token (no secret). */
