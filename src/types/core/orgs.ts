@@ -126,6 +126,14 @@ export interface OrgScopeVO {
     team_count: number;
 }
 
+/** The org's Hug Assistant setting (PLAN-cliq-hug-assistant.md): no key — only whether one is set. */
+export interface HugAssistantSettingVO {
+    enabled: boolean;
+    provider: 'anthropic' | 'openai' | 'gemini';
+    model: string;
+    key_set: boolean;
+}
+
 /**
  * `orgs/get_by_id` — org with status, owner, members, scopes, roles and the
  * permission catalog. Plain members get active members only, without emails.
@@ -147,11 +155,15 @@ export interface OrgDetailVO {
     roles: OrgRoleVO[];
     available_permissions: string[];
     owner_only_permissions: string[];
+    /** Absent from a Core without it. */
+    hug_assistant?: HugAssistantSettingVO;
 }
 
 /** `orgs/update`. */
 export interface OrgsUpdateVO {
     updated: boolean;
+    /** The setting after a `hug_assistant` change. */
+    hug_assistant?: HugAssistantSettingVO;
 }
 
 /** `orgs/leave`. */

@@ -159,12 +159,13 @@ export function to_org_detail_data(vo: OrgDetailVO): OrgDetailData {
         roles: vo.roles.map(to_org_role_data),
         available_permissions: vo.available_permissions,
         owner_only_permissions: vo.owner_only_permissions,
+        hug_assistant: vo.hug_assistant ? { ...vo.hug_assistant } : null,
     };
 }
 
 /** `orgs/update` → `{ updated }`. */
 export function to_orgs_update_data(vo: OrgsUpdateVO): OrgsUpdateData {
-    return { updated: vo.updated };
+    return { updated: vo.updated, ...(vo.hug_assistant ? { hug_assistant: { ...vo.hug_assistant } } : {}) };
 }
 
 /** `orgs/leave` → `{ left }`. */

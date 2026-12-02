@@ -113,7 +113,13 @@ export const OrgsUpdateInput = z.object({
         .describe('New display name'),
     owner_id: z.string().uuid().optional()
         .describe('Active member to make an owner of the org (site admin or an existing owner only). Orgs may have several owners; the first one becomes the org\'s primary owner.'),
-}).refine((b) => b.display_name !== undefined || b.owner_id !== undefined, { message: 'At least one of display_name or owner_id is required' });
+    hug_assistant: z.object({
+        enabled: z.boolean().optional(),
+        provider: z.enum(['anthropic', 'openai', 'gemini']).optional(),
+        model: z.string().max(200).optional(),
+        api_key: z.string().max(500).nullable().optional().describe('Write-only; null removes it'),
+    }).strict().optional().describe('The org\'s Hug Assistant setting: on/off, the model provider and model, and its own API key'),
+}).refine((b) => b.display_name !== undefined || b.owner_id !== undefined || b.hug_assistant !== undefined, { message: 'At least one of display_name, owner_id or hug_assistant is required' });
 export type OrgsUpdateInput = z.infer<typeof OrgsUpdateInput>;
 
 /** POST /v1/orgs/remove_member */
@@ -357,11 +363,22 @@ export interface OrgDetailData {
     available_permissions: string[];
     /** Permissions only the owner role has (never assignable): `org.delete`, `org.transfer`. */
     owner_only_permissions: string[];
+    /** The Hug Assistant setting (no key: only whether one is set); null from a Core without it. */
+    hug_assistant: HugAssistantSettingData | null;
+}
+
+/** The org's Hug Assistant setting. */
+export interface HugAssistantSettingData {
+    enabled: boolean;
+    provider: 'anthropic' | 'openai' | 'gemini';
+    model: string;
+    key_set: boolean;
 }
 
 /** `orgs/update` */
 export interface OrgsUpdateData {
     updated: boolean;
+    hug_assistant?: HugAssistantSettingData;
 }
 
 /** `orgs/leave` */
