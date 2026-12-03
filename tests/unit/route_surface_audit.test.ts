@@ -219,6 +219,8 @@ describe('BFF route surface audit', () => {
 			'/v1/artifacts/delete',
 			'/v1/hugs/create',
 			'/v1/hugs/close',
+			'/v1/hugs/update',
+			'/v1/hugs/reply',
 			'/v1/hugs/get_events',
 			'/v1/auth/validate_token',
 		]) {

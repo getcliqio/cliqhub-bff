@@ -104,11 +104,13 @@ export const PASSTHROUGH_PATHS: Readonly<Record<string, Extract<RouteAuth, 'toke
     '/v1/events/custom/remove': 'token',
 
     // ── Hugs ──────────────────────────────────────────────────────────────
-    // create / close / get_events are daemon-only; Core enforces that.
+    // create / close / update / reply / get_events are daemon-only; Core enforces that.
     '/v1/hugs/get': 'token',
     '/v1/hugs/get_by_id': 'token',
     '/v1/hugs/create': 'token',
     '/v1/hugs/close': 'token',
+    '/v1/hugs/update': 'token',
+    '/v1/hugs/reply': 'token',
     '/v1/hugs/get_events': 'token',
     // A link that signs the person in to getHugs (PLAN-gethugs-step7-sign-in.md); never while acting as someone.
     '/v1/hugs/create_sign_in_link': 'token',
