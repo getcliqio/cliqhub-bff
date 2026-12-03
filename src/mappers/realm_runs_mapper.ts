@@ -16,6 +16,7 @@ export function to_run_row(r: ControlRunVO): RealmRunRowData {
         started_by: r.started_by?.id ? { id: r.started_by.id, username: r.started_by.username ?? null, display_name: r.started_by.display_name ?? null } : null,
         version: typeof r.team_version === 'string' ? r.team_version : null,
         started_at: r.started_at ?? null,
+        resumed_at: typeof r.resumed_at === 'number' ? r.resumed_at : null,
         completed_at: r.completed_at ?? null,
         updated_at: r.last_updated_at ?? null,
         error: r.error ?? null,

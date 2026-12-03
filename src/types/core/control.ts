@@ -57,6 +57,8 @@ export interface ControlRunVO {
     error?: string | null;
     current_phase?: string | null;
     started_at?: number | null;
+    /** Last time an ended run went live again (Core API 10+); null when never resumed. */
+    resumed_at?: number | null;
     completed_at?: number | null;
     last_updated_at?: number | null;
     /** Set on a sub-team (child) run: the run and phase that spawned it. */
