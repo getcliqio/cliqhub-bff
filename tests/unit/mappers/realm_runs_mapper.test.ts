@@ -37,6 +37,8 @@ describe('to_run_row', () => {
             started_by: null,
             version: 'v3.0',
             started_at: 1000,
+            // Older Core (API < 10): never resumed.
+            resumed_at: null,
             completed_at: 2000,
             updated_at: 1500,
             error: 'oops',
@@ -49,6 +51,12 @@ describe('to_run_row', () => {
         expect(to_run_row(core_run({ started_by: { id: 'u1', username: 'sapan', display_name: 'Sapan Shah' } })).started_by)
             .toEqual({ id: 'u1', username: 'sapan', display_name: 'Sapan Shah' });
         expect(to_run_row(core_run({ started_by: null })).started_by).toBeNull();
+    });
+
+    it('resumed_at: when Core last resumed it (API 10); null when never resumed or missing', () => {
+        expect(to_run_row(core_run({ resumed_at: 1800 })).resumed_at).toBe(1800);
+        expect(to_run_row(core_run({ resumed_at: null })).resumed_at).toBeNull();
+        expect(to_run_row(core_run()).resumed_at).toBeNull();
     });
 
     it('a sub-team run carries its main run (id and the phase that started it)', () => {

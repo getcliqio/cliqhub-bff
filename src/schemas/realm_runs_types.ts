@@ -50,7 +50,10 @@ export interface RealmRunRowData {
     started_by: { id: string; username: string | null; display_name: string | null } | null;
     /** Team version snapshot when the run was created. */
     version: string | null;
+    /** When the first attempt started (Core keeps it across resumes). */
     started_at: number | null;
+    /** When it was last resumed (an ended run started again); null when never resumed or Core is older than API 10. */
+    resumed_at: number | null;
     completed_at: number | null;
     updated_at: number | null;
     error: string | null;
