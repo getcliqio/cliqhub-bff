@@ -4,36 +4,33 @@
  */
 
 
-/** A live / recent run in the summary. */
+/** A run's status on the dashboard. */
+export type DashboardRunStatus = 'running' | 'waiting' | 'completed' | 'failed' | 'cancelled';
+
+/** One run in the summary's table: live, or ended in the last 24 hours. */
 export interface DashboardRunVO {
     run_id: string;
     run_name?: string | null;
-    state: string;
+    status: DashboardRunStatus;
     team_id?: string | null;
     team_label?: string | null;
-    daemon_id?: string | null;
     realm_id?: string | null;
     realm_slug?: string | null;
+    /** Where a live run is, or where a failed or cancelled one stopped. */
+    phase?: string | null;
     started_at?: number | null;
-    completed_at?: number | null;
+    /** null while live. */
+    ended_at?: number | null;
 }
 
-/** `dashboard/summary` — org counts plus live and recent runs. */
+/** `dashboard/summary` — what is running and what ended in the last 24 hours (PLAN-dashboard.md). */
 export interface DashboardSummaryVO {
-    counts?: {
-        active_runs?: number;
-        awaiting_input?: number;
-        failed_24h?: number;
-        completed_24h?: number;
-        daemons_online?: number;
-        daemons_stale?: number;
-        daemons_offline?: number;
-        daemons_total?: number;
-        realms?: number;
-    };
-    live_runs?: DashboardRunVO[];
-    /** The org's most recent runs, any state (Core caps the list at 10). */
-    recent_runs?: DashboardRunVO[];
+    running?: number;
+    runs_24h?: { total?: number; completed?: number; failed?: number; cancelled?: number };
+    /** Live runs first, then by end time, newest first; at most 100. */
+    runs?: DashboardRunVO[];
+    /** How many runs there are in all (live and ended in 24 hours). */
+    runs_total?: number;
 }
 
 /** Per-realm rollup in `dashboard/realms`. */
@@ -58,4 +55,9 @@ export interface DashboardRealmsVO {
 /** Body of both dashboard reads — the rollups are org-scoped. */
 export interface DashboardOrgInput {
     org_id: string;
+}
+
+/** Body of `dashboard/summary`: an org, and optionally one realm of it. */
+export interface DashboardSummaryInput extends DashboardOrgInput {
+    realm_id?: string;
 }

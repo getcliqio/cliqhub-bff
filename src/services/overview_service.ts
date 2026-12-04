@@ -11,12 +11,12 @@ import type { DashboardRepository } from '../repositories/dashboard_repository.j
 import type { DashboardRealmsVO, DashboardSummaryVO } from '../types/core/dashboard.js';
 import type { OrgListItemVO } from '../types/core/orgs.js';
 import type { NotifInboxSummaryData } from '../schemas/inbox_types.js';
-import type { OverviewGetInput, OverviewData, OverviewItemData, OverviewOrgData } from '../schemas/overview_types.js';
+import type { OverviewGetInput, OverviewData, OverviewOrgData, OverviewRunData } from '../schemas/overview_types.js';
 import type { InboxService } from './inbox_service.js';
 import { ApiError } from '../errors/api_error.js';
 import { get_logger } from '../lib/log.js';
 import { best_effort, error_fields } from '../lib/best_effort.js';
-import { to_overview_org_data, to_overview_error_org_data, to_overview_recent_items, to_overview_run_items, sum_overview_counts } from '../mappers/overview_mapper.js';
+import { to_overview_org_data, to_overview_error_org_data, to_overview_runs, sum_overview_counts } from '../mappers/overview_mapper.js';
 
 const log = get_logger('svc.overview');
 
@@ -37,8 +37,8 @@ type SettledOrg = {
 export class OverviewService {
     /** Max orgs fetched in parallel — keeps Core load bounded for users in many orgs. */
     static readonly CONCURRENCY = 4;
-    /** Cap on merged lists returned to the SPA. */
-    static readonly MAX_ITEMS = 25;
+    /** At most this many runs in the dashboard's table (Core caps each org's list the same). */
+    static readonly MAX_RUNS = 100;
 
     constructor(
         private readonly _orgs: OrgsRepository,
@@ -47,7 +47,8 @@ export class OverviewService {
     ) {}
 
     /**
-     * Every org's counts and realms, the merged "needs you" / live-run lists and the bell summary.
+     * Every org's realms, the dashboard's counts and runs (PLAN-dashboard.md; one realm with `realm_id`) and the bell
+     * summary.
      * One org failing marks it `error` (and the overview `partial`) instead of failing the call.
      *
      * @param input - Optional org filter (must be orgs the caller belongs to → else 403) and `inbox_seen_ms`.
@@ -63,22 +64,20 @@ export class OverviewService {
         // Per-org fan-out with bounded concurrency; one org failing must not blank the page.
         // Bell summary runs alongside the rollups; its failure never fails the overview.
         const [settled, inbox] = await Promise.all([
-            this.fetch_all(selected, token),
+            this.fetch_all(selected, token, input.realm_id),
             this.inbox_summary(selected, token, input.inbox_seen_ms ?? 0),
         ]);
 
         const orgs: OverviewOrgData[] = settled.map((s) => this.to_org(s));
         const ok_orgs = orgs.filter((o) => o.status === 'ok');
 
-        // Merge live and recent runs across orgs, tagging each with org/realm context.
-        const live_runs: OverviewItemData[] = [];
-        const recent_runs: OverviewItemData[] = [];
+        // One table across orgs: live runs first (newest started), then ended ones (newest ended).
+        const runs: OverviewRunData[] = [];
+        let runs_total = 0;
         for (const s of settled) {
             if (s.summary.status !== 'fulfilled') continue;
-            const summary = s.summary.value;
-            const runs = to_overview_run_items(s.org, summary.live_runs ?? []);
-            live_runs.push(...runs.filter((r) => r.state === 'running'));
-            recent_runs.push(...to_overview_recent_items(s.org, summary.recent_runs ?? []));
+            runs.push(...to_overview_runs(s.org, s.summary.value.runs ?? []));
+            runs_total += s.summary.value.runs_total ?? s.summary.value.runs?.length ?? 0;
         }
 
         return {
@@ -88,8 +87,8 @@ export class OverviewService {
                 orgs: orgs.length,
                 realms: ok_orgs.reduce((n, o) => n + o.realms.length, 0),
             },
-            live_runs: this.newest_first(live_runs),
-            recent_runs: this.newest_first(recent_runs),
+            runs: this.table_order(runs),
+            runs_total,
             partial: orgs.some((o) => o.status === 'error'),
             inbox,
         };
@@ -124,8 +123,8 @@ export class OverviewService {
         return selected;
     }
 
-    /** Both rollups for every org, at most {@link OverviewService.CONCURRENCY} orgs at a time. */
-    private async fetch_all(orgs: OrgListItemVO[], token: string): Promise<SettledOrg[]> {
+    /** Both rollups for every org, at most {@link OverviewService.CONCURRENCY} orgs at a time; the summary for one realm when given. */
+    private async fetch_all(orgs: OrgListItemVO[], token: string, realm_id?: string): Promise<SettledOrg[]> {
         const out: SettledOrg[] = new Array(orgs.length);
         let next = 0;
         // Simple worker pool: each worker pulls the next org index until none remain.
@@ -134,7 +133,7 @@ export class OverviewService {
                 const i = next++;
                 const org = orgs[i];
                 const [summary, realms] = await Promise.allSettled([
-                    this._dashboard.summary({ org_id: org.id }, token),
+                    this._dashboard.summary({ org_id: org.id, ...(realm_id ? { realm_id } : {}) }, token),
                     this._dashboard.realms({ org_id: org.id }, token),
                 ]);
                 out[i] = { org, summary, realms };
@@ -163,11 +162,12 @@ export class OverviewService {
         return 'Could not load rollups';
     }
 
-    /** Newest first by `at`, capped at {@link OverviewService.MAX_ITEMS}. */
-    private newest_first(items: OverviewItemData[]): OverviewItemData[] {
-        // Items without a timestamp sink to the bottom; list is capped for the SPA.
-        return [...items]
-            .sort((a, b) => (b.at ?? 0) - (a.at ?? 0))
-            .slice(0, OverviewService.MAX_ITEMS);
+    /** Live runs first (newest started), then ended ones (newest ended); capped at {@link OverviewService.MAX_RUNS}. */
+    private table_order(runs: OverviewRunData[]): OverviewRunData[] {
+        const live = (r: OverviewRunData) => r.status === 'running' || r.status === 'waiting';
+        return [...runs]
+            .sort((a, b) => Number(live(b)) - Number(live(a))
+                || (live(a) ? (b.started_at ?? 0) - (a.started_at ?? 0) : (b.ended_at ?? 0) - (a.ended_at ?? 0)))
+            .slice(0, OverviewService.MAX_RUNS);
     }
 }

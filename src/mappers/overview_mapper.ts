@@ -2,14 +2,14 @@
 
 import type { OrgListItemVO } from '../types/core/orgs.js';
 import type { DashboardRealmVO, DashboardRealmsVO, DashboardSummaryVO, DashboardRunVO } from '../types/core/dashboard.js';
-import type { OverviewCountsData, OverviewRealmData, OverviewOrgData, OverviewItemData } from '../schemas/overview_types.js';
+import type { OverviewCountsData, OverviewRealmData, OverviewOrgData, OverviewRunData } from '../schemas/overview_types.js';
 
 /** A finite number, or 0. */
 const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
 /** All-zero counts (an org that failed to load, the base for sums). */
 export function empty_overview_counts(): OverviewCountsData {
-    return { awaiting_input: 0, active_runs: 0, failed_24h: 0, completed_24h: 0, daemons_online: 0, daemons_total: 0 };
+    return { running: 0, ended_24h: 0, completed_24h: 0, failed_24h: 0, cancelled_24h: 0 };
 }
 
 /** Field-wise sum of org counts (the overview totals). */
@@ -38,11 +38,10 @@ export function to_overview_realm_data(org: OrgListItemVO, vo: DashboardRealmVO)
     };
 }
 
-/** Org card counts, from the summary counts. */
+/** An org's realms, and its dashboard counts from the summary. */
 export function to_overview_org_data(org: OrgListItemVO, summary: DashboardSummaryVO, realms_vo: DashboardRealmsVO): OverviewOrgData {
     const realms = (realms_vo.realms ?? []).map((r) => to_overview_realm_data(org, r));
-    const c = summary.counts ?? {};
-    const awaiting_input = n(c.awaiting_input);
+    const d = summary.runs_24h ?? {};
     return {
         id: org.id,
         slug: org.slug,
@@ -53,12 +52,11 @@ export function to_overview_org_data(org: OrgListItemVO, summary: DashboardSumma
         status: 'ok',
         error: null,
         counts: {
-            awaiting_input,
-            active_runs: n(c.active_runs),
-            failed_24h: n(c.failed_24h),
-            completed_24h: n(c.completed_24h),
-            daemons_online: n(c.daemons_online),
-            daemons_total: n(c.daemons_total),
+            running: n(summary.running),
+            ended_24h: n(d.total),
+            completed_24h: n(d.completed),
+            failed_24h: n(d.failed),
+            cancelled_24h: n(d.cancelled),
         },
         realms: [...realms].sort((a, b) => (b.last_activity_at ?? 0) - (a.last_activity_at ?? 0)),
     };
@@ -80,34 +78,19 @@ export function to_overview_error_org_data(org: OrgListItemVO, message: string):
     };
 }
 
-/** Run states that mean the run is over. */
-export const FINISHED_RUN_STATES = new Set(['completed', 'failed', 'crashed', 'cancelled']);
-
-/**
- * Finished runs for the dashboard: `at` is when the run ended (start time when
- * Core has no end time).
- */
-export function to_overview_recent_items(org: OrgListItemVO, runs: DashboardRunVO[]): OverviewItemData[] {
-    const finished = runs.filter((r) => FINISHED_RUN_STATES.has(r.state));
-    return to_overview_run_items(org, finished)
-        .map((item, i) => ({ ...item, at: finished[i]!.completed_at ?? item.at }));
-}
-
-/** Org runs → items; `awaiting_input` runs become `input` items, the rest `run`. */
-export function to_overview_run_items(org: OrgListItemVO, runs: DashboardRunVO[]): OverviewItemData[] {
+/** The summary's runs → rows of the dashboard's table, with the org they belong to. */
+export function to_overview_runs(org: OrgListItemVO, runs: DashboardRunVO[]): OverviewRunData[] {
     return runs.map((r) => ({
-        kind: r.state === 'awaiting_input' ? ('input' as const) : ('run' as const),
-        id: r.run_id,
+        run_id: r.run_id,
         title: r.run_name || r.team_label || r.run_id,
         org_id: org.id,
         org_slug: org.slug,
         realm_id: r.realm_id ?? null,
         realm_slug: r.realm_slug ?? null,
-        run_id: r.run_id,
         team: r.team_label ?? null,
-        phase: null,
-        state: r.state,
-        at: typeof r.started_at === 'number' ? r.started_at : null,
+        status: r.status,
+        phase: r.phase ?? null,
+        started_at: typeof r.started_at === 'number' ? r.started_at : null,
+        ended_at: typeof r.ended_at === 'number' ? r.ended_at : null,
     }));
 }
-

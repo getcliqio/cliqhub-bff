@@ -50,7 +50,7 @@ describe('POST /v1/overview/get', () => {
         });
         const core = vi.spyOn(CoreClient.prototype, 'post_body').mockImplementation(async (path: string, body: any) => {
             if (path === '/internal/dashboard/summary') {
-                return { ok: true, counts: { active_runs: 1, awaiting_input: 0, failed_24h: 0, completed_24h: 2, daemons_online: 1, daemons_total: 1 }, live_runs: [] } as any;
+                return { ok: true, running: 1, runs_24h: { total: 2, completed: 2, failed: 0, cancelled: 0 }, runs: [], runs_total: 1 } as any;
             }
             if (path === '/internal/dashboard/realms') {
                 return { ok: true, realms: [{ id: `realm-${body.org_id.slice(0, 2)}`, slug: 'prod', name: 'Prod', runs: { active: 1, awaiting_input: 0 }, daemons: { online: 1, total: 1 } }] } as any;
@@ -87,7 +87,7 @@ describe('POST /v1/overview/get', () => {
         expect(res.status).toBe(200);
         expect(res.body.ok).toBe(true);
         expect(res.body.data.orgs.map((o: any) => [o.slug, o.role])).toEqual([['acme', 'owner'], ['beta', 'member']]);
-        expect(res.body.data.totals).toMatchObject({ orgs: 2, realms: 2, active_runs: 2 });
+        expect(res.body.data.totals).toMatchObject({ orgs: 2, realms: 2, running: 2, ended_24h: 4, completed_24h: 4 });
         expect(res.body.data).not.toHaveProperty('needs_you');
         // Browser made one call; BFF made 1 org list + 2 × (2 rollups + 1 inbox summary), all with the session token.
         expect(orgs).toHaveBeenCalledTimes(1);

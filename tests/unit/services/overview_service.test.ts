@@ -11,11 +11,13 @@ const org = (id: string, slug: string, role = 'member') => ({ id, slug, display_
 function summary(over: Record<string, unknown> = {}) {
     return {
         ok: true,
-        counts: { active_runs: 2, awaiting_input: 1, failed_24h: 1, completed_24h: 5, daemons_online: 3, daemons_total: 4 },
-        live_runs: [
-            { run_id: 'r-run', run_name: 'Build', state: 'running', team_label: '@cliq/dev', realm_id: 'realm-1', realm_slug: 'prod', started_at: 2000 },
-            { run_id: 'r-wait', run_name: 'Needs input', state: 'awaiting_input', team_label: '@cliq/dev', realm_id: 'realm-1', realm_slug: 'prod', started_at: 3000 },
+        running: 2,
+        runs_24h: { total: 6, completed: 5, failed: 1, cancelled: 0 },
+        runs: [
+            { run_id: 'r-wait', run_name: 'Needs input', status: 'waiting', team_label: '@cliq/dev', realm_id: 'realm-1', realm_slug: 'prod', phase: 'review', started_at: 3000, ended_at: null },
+            { run_id: 'r-run', run_name: 'Build', status: 'running', team_label: '@cliq/dev', realm_id: 'realm-1', realm_slug: 'prod', phase: 'build', started_at: 2000, ended_at: null },
         ],
+        runs_total: 2,
         ...over,
     };
 }
@@ -50,7 +52,8 @@ describe('OverviewService', () => {
         orgs_repo.get.mockResolvedValue({ orgs: [] });
         const dto = await service.get({}, 't');
         expect(dto.orgs).toEqual([]);
-        expect(dto.totals).toMatchObject({ orgs: 0, realms: 0, awaiting_input: 0 });
+        expect(dto.totals).toMatchObject({ orgs: 0, realms: 0, running: 0, ended_24h: 0 });
+        expect(dto).toMatchObject({ runs: [], runs_total: 0 });
         expect(dto.partial).toBe(false);
         expect(dash_repo.summary).not.toHaveBeenCalled();
     });
@@ -65,48 +68,50 @@ describe('OverviewService', () => {
         for (const call of [...dash_repo.summary.mock.calls, ...dash_repo.realms.mock.calls]) expect(call[1]).toBe('t');
     });
 
-    it('maps one org: role, realm rollups, counts (no Hug counts: getHugs has what waits on people)', async () => {
+    it('maps one org: role, realm rollups, the dashboard counts', async () => {
         orgs_repo.get.mockResolvedValue({ orgs: [org(ORG_A, 'acme', 'owner')] });
         dash_repo.summary.mockResolvedValue(summary());
         dash_repo.realms.mockResolvedValue(realms());
         const dto = await service.get({}, 't');
         const o = dto.orgs[0];
         expect(o).toMatchObject({ id: ORG_A, slug: 'acme', display_name: 'ACME', role: 'owner', status: 'ok', error: null });
-        expect(o.counts).toEqual({ awaiting_input: 1, active_runs: 2, failed_24h: 1, completed_24h: 5, daemons_online: 3, daemons_total: 4 });
+        expect(o.counts).toEqual({ running: 2, ended_24h: 6, completed_24h: 5, failed_24h: 1, cancelled_24h: 0 });
         // Sorted by recent activity; missing daemon fields default to 0.
         expect(o.realms.map((r) => r.slug)).toEqual(['stage', 'prod']);
         expect(o.realms[0]).toMatchObject({ org_id: ORG_A, org_slug: 'acme', daemons: { online: 1, stale: 0, offline: 0, total: 1 } });
         expect(o.realms[1]).toMatchObject({ awaiting_input: 1 });
     });
 
-    it('merges live runs, newest first, tagged by org; no Hug items', async () => {
+    it('one table across orgs: live runs first (newest started), then ended ones (newest ended); counts add up', async () => {
         orgs_repo.get.mockResolvedValue({ orgs: [org(ORG_A, 'acme'), org(ORG_B, 'beta')] });
         dash_repo.summary.mockImplementation(async ({ org_id: id }: { org_id: string }) => (id === ORG_A
-            ? summary()
-            : summary({
-                live_runs: [{ run_id: 'b-run', state: 'running', started_at: 5000 }],
-            })));
+            ? summary({ runs: [
+                { run_id: 'a-live', status: 'running', started_at: 4000, ended_at: null },
+                { run_id: 'a-done', status: 'completed', started_at: 100, ended_at: 900 },
+            ], runs_total: 2 })
+            : summary({ runs: [
+                { run_id: 'b-wait', status: 'waiting', started_at: 5000, ended_at: null },
+                { run_id: 'b-fail', status: 'failed', phase: 'ask', started_at: 200, ended_at: 950 },
+                { run_id: 'b-stop', status: 'cancelled', started_at: 300, ended_at: 400 },
+            ], runs_total: 7 })));
         dash_repo.realms.mockResolvedValue(realms());
         const dto = await service.get({}, 't');
-        expect(dto).not.toHaveProperty('needs_you');
-        expect(dto.live_runs.map((i) => i.id)).toEqual(['b-run', 'r-run']);
-        expect(dto.totals).toMatchObject({ orgs: 2, realms: 4, active_runs: 4, failed_24h: 2 });
+        expect(dto.runs.map((r) => [r.run_id, r.status, r.org_slug])).toEqual([
+            ['b-wait', 'waiting', 'beta'], ['a-live', 'running', 'acme'],
+            ['b-fail', 'failed', 'beta'], ['a-done', 'completed', 'acme'], ['b-stop', 'cancelled', 'beta'],
+        ]);
+        expect(dto.runs_total).toBe(9);
+        expect(dto.totals).toMatchObject({ orgs: 2, realms: 4, running: 4, ended_24h: 12, completed_24h: 10, failed_24h: 2 });
     });
 
-    it('recent runs: finished runs only, by when they ended, newest first', async () => {
-        orgs_repo.get.mockResolvedValue({ orgs: [org(ORG_A, 'acme')] });
-        dash_repo.summary.mockResolvedValue(summary({
-            recent_runs: [
-                { run_id: 'f-1', run_name: 'Nightly', state: 'failed', realm_id: 'realm-1', realm_slug: 'prod', started_at: 100, completed_at: 900 },
-                { run_id: 'c-1', state: 'completed', team_label: '@cliq/dev', started_at: 200, completed_at: 500 },
-                { run_id: 'live', state: 'running', started_at: 950 },
-                { run_id: 'x-1', state: 'cancelled', started_at: 300 },
-            ],
-        }));
+    it('realm_id: every org’s summary is for that realm; the orgs and realms listed stay all of them', async () => {
+        orgs_repo.get.mockResolvedValue({ orgs: [org(ORG_A, 'acme'), org(ORG_B, 'beta')] });
+        dash_repo.summary.mockResolvedValue(summary());
         dash_repo.realms.mockResolvedValue(realms());
-        const dto = await service.get({}, 't');
-        expect(dto.recent_runs.map((i) => [i.id, i.state, i.at])).toEqual([['f-1', 'failed', 900], ['c-1', 'completed', 500], ['x-1', 'cancelled', 300]]);
-        expect(dto.recent_runs[0]).toMatchObject({ title: 'Nightly', org_slug: 'acme', realm_slug: 'prod', kind: 'run' });
+        const dto = await service.get({ realm_id: 'realm-1' }, 't');
+        expect(dash_repo.summary.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining([{ org_id: ORG_A, realm_id: 'realm-1' }, { org_id: ORG_B, realm_id: 'realm-1' }]));
+        expect(dash_repo.realms.mock.calls.map((c) => c[0])).toEqual(expect.arrayContaining([{ org_id: ORG_A }, { org_id: ORG_B }]));
+        expect(dto.orgs.flatMap((o) => o.realms)).toHaveLength(4);
     });
 
     it('keeps other orgs when one org fails and flags partial', async () => {
@@ -120,9 +125,9 @@ describe('OverviewService', () => {
         expect(dto.partial).toBe(true);
         const beta = dto.orgs.find((o) => o.slug === 'beta')!;
         expect(beta).toMatchObject({ status: 'error', error: 'No access to org', realms: [] });
-        expect(beta.counts.active_runs).toBe(0);
+        expect(beta.counts.running).toBe(0);
         // Totals only include orgs that loaded.
-        expect(dto.totals).toMatchObject({ orgs: 2, realms: 2, active_runs: 2 });
+        expect(dto.totals).toMatchObject({ orgs: 2, realms: 2, running: 2 });
     });
 
     it('hides non-API error details', async () => {
@@ -163,7 +168,7 @@ describe('OverviewService', () => {
             peak = Math.max(peak, in_flight);
             await new Promise((r) => setTimeout(r, 5));
             in_flight--;
-            return summary({ live_runs: [] });
+            return summary({ runs: [] });
         });
         dash_repo.realms.mockResolvedValue({ realms: [] });
         const dto = await service.get({}, 't');
@@ -172,14 +177,15 @@ describe('OverviewService', () => {
         expect(peak).toBeLessThanOrEqual(OverviewService.CONCURRENCY);
     });
 
-    it('caps merged lists', async () => {
-        orgs_repo.get.mockResolvedValue({ orgs: [org(ORG_A, 'acme')] });
-        const runs = Array.from({ length: 40 }, (_, i) => ({ run_id: `r${i}`, state: 'running', started_at: i }));
-        dash_repo.summary.mockResolvedValue(summary({ live_runs: runs }));
+    it('caps the table at 100 runs', async () => {
+        orgs_repo.get.mockResolvedValue({ orgs: [org(ORG_A, 'acme'), org(ORG_B, 'beta')] });
+        const many = (p: string) => Array.from({ length: 80 }, (_, i) => ({ run_id: `${p}${i}`, status: 'running', started_at: i }));
+        dash_repo.summary.mockImplementation(async ({ org_id: id }: { org_id: string }) => summary({ runs: many(id === ORG_A ? 'a' : 'b'), runs_total: 80 }));
         dash_repo.realms.mockResolvedValue(realms());
         const dto = await service.get({}, 't');
-        expect(dto.live_runs).toHaveLength(OverviewService.MAX_ITEMS);
-        expect(dto.live_runs[0].id).toBe('r39');
+        expect(dto.runs).toHaveLength(OverviewService.MAX_RUNS);
+        expect(dto.runs[0]!.started_at).toBe(79);
+        expect(dto.runs_total).toBe(160);
     });
 
     it('composes the bell summary through InboxService over the selected orgs', async () => {
