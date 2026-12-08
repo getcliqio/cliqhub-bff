@@ -242,6 +242,7 @@ export function build_container(deps: {
             new RealmDaemonsService(control_repo, teams_repo),
             new RealmSettingsService(control_repo, tokens_repo, invitations_repo),
             teams_repo,
+            { orgs: orgs_repo, list: agent_page_service },
         )),
         run_detail_controller: new RunDetailController(new RunDetailService(
             control_repo,

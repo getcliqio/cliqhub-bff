@@ -26,6 +26,23 @@ function mocks() {
 const svc = (m: ReturnType<typeof mocks>) => new RealmSummaryService(m.control as any, m.teams as any, m.daemons as any, m.settings as any, m.catalog as any);
 
 describe('RealmSummaryService', () => {
+    it('agents: the Agents page’s own check — in-use agents missing keys here; null without the deps or when it fails', async () => {
+        const m = mocks();
+        const orgs = { get: vi.fn().mockResolvedValue({ orgs: [{ id: 'o0', slug: 'other' }, { id: 'o1', slug: 'acme' }] }) };
+        const list = { list: vi.fn().mockResolvedValue({ attention: { agents: ['claude-api'], teams: 2 } }) };
+        const with_agents = () => new RealmSummaryService(m.control as any, m.teams as any, m.daemons as any, m.settings as any, m.catalog as any, { orgs: orgs as any, list: list as any });
+        expect((await with_agents().get(REF, 'tok', VIEWER)).agents).toEqual({ not_ready: ['claude-api'] });
+        expect(orgs.get).toHaveBeenCalledWith({ mine: true }, 'tok');
+        expect(list.list).toHaveBeenCalledWith({ org_id: 'o1', realm: REF }, 'tok');
+        list.list.mockResolvedValue({ attention: null });
+        expect((await with_agents().get(REF, 'tok', VIEWER)).agents).toEqual({ not_ready: [] });
+        list.list.mockRejectedValue(new Error('down'));
+        const failed = await with_agents().get(REF, 'tok', VIEWER);
+        expect(failed.agents).toBeNull();
+        expect(failed.teams).not.toBeNull();
+        expect((await svc(m).get(REF, 'tok', VIEWER)).agents).toBeNull();
+    });
+
     it('header details, teams (with how many miss an agent), daemons online, people by role', async () => {
         const m = mocks();
         const s = await svc(m).get(REF, 'tok', VIEWER);

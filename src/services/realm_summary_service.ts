@@ -2,7 +2,8 @@
  * Realm page summary — the realm's header details, teams, daemons and people in one read.
  *
  * Composes the realm Teams, Daemons and Settings reads (each resolves the realm, which is the
- * membership gate). A part that fails is `null`; the page shows what it has.
+ * membership gate). A part that fails is `null`; the page shows what it has. `agents` is the Realm › Agents
+ * page's own check (agents a team here uses that miss required keys here), for the nav's attention mark.
  */
 
 import type { RealmSummaryData } from '../schemas/realm_inbox_types.js';
@@ -13,6 +14,8 @@ import type { RealmTeamsService } from './realm_teams_service.js';
 import type { RealmDaemonsService } from './realm_daemons_service.js';
 import type { RealmSettingsService } from './realm_settings_service.js';
 import type { TeamsRepository } from '../repositories/teams_repository.js';
+import type { OrgsRepository } from '../repositories/orgs_repository.js';
+import type { AgentPageService } from './agent_page_service.js';
 import { get_logger } from '../lib/log.js';
 import { warn_rejected } from '../lib/best_effort.js';
 
@@ -30,7 +33,19 @@ export class RealmSummaryService {
         private readonly _daemons: RealmDaemonsService,
         private readonly _settings: RealmSettingsService,
         private readonly _catalog: TeamsRepository,
+        /** For `agents` (optional: without them `agents` is null). */
+        private readonly _agents: { orgs: OrgsRepository; list: AgentPageService } | null = null,
     ) {}
+
+    /** Names of the agents in use here that miss required keys (Realm › Agents' "attention"); null when unknown. */
+    private async agents_not_ready(ref: RealmRefInput, token: string): Promise<string[] | null> {
+        if (!this._agents) return null;
+        const orgs = await this._agents.orgs.get({ mine: true }, token);
+        const org_id = orgs.orgs.find((o) => o.slug === ref.org_slug)?.id;
+        if (!org_id) return null;
+        const list = await this._agents.list.list({ org_id, realm: ref }, token);
+        return list.attention?.agents ?? [];
+    }
 
     /**
      * @param ref - The realm (`org_slug` + `slug`).
@@ -40,12 +55,14 @@ export class RealmSummaryService {
      */
     async get(ref: RealmRefInput, token: string, viewer: RealmSettingsViewer, pages: { teams_offset?: number; members_offset?: number } = {}): Promise<RealmSummaryData> {
         const realm = await this._control.realm_by_slug(ref.org_slug, ref.slug, token);
-        const [teams, daemons, settings] = await Promise.allSettled([
+        const [teams, daemons, settings, agents] = await Promise.allSettled([
             this._teams.get({ ...ref, limit: RealmSummaryService.TEAMS_LIMIT }, token),
             this._daemons.get(ref, token),
             this._settings.get(ref, token, viewer),
+            this.agents_not_ready(ref, token),
         ]);
-        warn_rejected(log, 'realm_summary_section_failed', { teams, daemons, settings }, { realm_id: realm.id });
+        warn_rejected(log, 'realm_summary_section_failed', { teams, daemons, settings, agents }, { realm_id: realm.id });
+        const not_ready = agents.status === 'fulfilled' ? agents.value : null;
 
         const t = teams.status === 'fulfilled' ? teams.value : null;
         const d = daemons.status === 'fulfilled' ? daemons.value : null;
@@ -98,6 +115,7 @@ export class RealmSummaryService {
                 items: people_sorted.slice(m_off, m_off + P).map((m) => ({ member_id: m.member_id, username: m.username, role: m.role, is_you: m.is_you })),
                 pending_invites: s.sections.invites.status === 'ok' ? s.invites.length : null,
             } : null,
+            agents: not_ready ? { not_ready } : null,
             you: s?.you ?? { role: null, is_admin: viewer.site_admin },
         };
     }

@@ -116,5 +116,7 @@ export interface RealmSummaryData {
         /** Pending invites; null when the viewer can't see them. */
         pending_invites: number | null;
     } | null;
+    /** Agents a team here uses that miss required keys here (Realm › Agents' attention) — null when unknown. */
+    agents: { not_ready: string[] } | null;
     you: { role: string | null; is_admin: boolean };
 }
