@@ -340,6 +340,8 @@ export interface OrgScopeData {
     display_name: string;
     member_count: number;
     team_count: number;
+    /** The users assigned to the scope, who see its private teams; owners and admins see them without being listed. */
+    member_ids: string[];
 }
 
 /** `orgs/get_by_id` */

@@ -186,6 +186,12 @@ describe('to_org_detail_data', () => {
         expect(data.owner_only_permissions).toEqual(['org.delete', 'org.transfer', 'rules.manage']);
     });
 
+    it('a scope lists who is assigned to it (member_ids); an older Core without the field gives an empty list', () => {
+        const withIds = to_org_detail_data({ ...DETAIL, scopes: [{ ...DETAIL.scopes[0], member_ids: ['user-uuid-1'] }] });
+        expect(withIds.scopes[0].member_ids).toEqual(['user-uuid-1']);
+        expect(to_org_detail_data(DETAIL).scopes[0].member_ids).toEqual([]);
+    });
+
     it('waiting for an owner invited by email: owner without username, the pending owner invite', () => {
         const pending_owner_invite = { invite_id: 'inv-1', email: 'priya@example.test', expires_at: '2026-10-16T10:12:00.000Z' };
         const data = to_org_detail_data({
