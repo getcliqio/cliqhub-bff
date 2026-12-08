@@ -137,6 +137,7 @@ export function to_org_scope_data(vo: OrgScopeVO): OrgScopeData {
         display_name: vo.display_name,
         member_count: vo.member_count,
         team_count: vo.team_count,
+        member_ids: vo.member_ids ?? [],
     };
 }
 

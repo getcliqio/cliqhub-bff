@@ -124,6 +124,8 @@ export interface OrgScopeVO {
     display_name: string;
     member_count: number;
     team_count: number;
+    /** The users assigned to the scope (owners and admins see it without being listed). */
+    member_ids?: string[];
 }
 
 /** The org's Hug Assistant setting (PLAN-cliq-hug-assistant.md): no key — only whether one is set. */
