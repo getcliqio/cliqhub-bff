@@ -44,6 +44,8 @@ export interface ControlRunVO {
     run_id: string;
     /** The person who started it (Core API 8+; null when unknown, absent from older Cores). */
     started_by?: { id: string; username: string | null; display_name: string | null } | null;
+    /** The schedule that started it (PLAN-scheduled-runs.md); null when a person or agent did. */
+    schedule?: { id: string; name: string | null } | null;
     /** Only with `with_history: true`; absent from older Cores. */
     history?: ControlRunHistoryVO[] | null;
     realm_id?: string | null;

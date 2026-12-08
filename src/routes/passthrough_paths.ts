@@ -115,6 +115,14 @@ export const PASSTHROUGH_PATHS: Readonly<Record<string, Extract<RouteAuth, 'toke
     // A link that signs the person in to getHugs (PLAN-gethugs-step7-sign-in.md); never while acting as someone.
     '/v1/hugs/create_sign_in_link': 'token',
 
+    // ── Schedules (PLAN-scheduled-runs.md): a realm's scheduled runs; Core checks the realm and the schedule ──
+    '/v1/schedules/get': 'token',
+    '/v1/schedules/get_by_id': 'token',
+    '/v1/schedules/create': 'token',
+    '/v1/schedules/update': 'token',
+    '/v1/schedules/delete': 'token',
+    '/v1/schedules/run_now': 'token',
+
     // ── CliqHub's Slack app (PLAN-cliqhub-slack-app.md): connecting an org's Slack ──
     '/v1/slack/get_install': 'token',
     '/v1/slack/start_install': 'token',
